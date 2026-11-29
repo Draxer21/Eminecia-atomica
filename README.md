@@ -1,6 +1,6 @@
 # Drax Atomic
 
-Mod de NeoForge para Minecraft 26.2 (versión del mod 0.27.0).
+Mod de NeoForge para Minecraft 26.2 (versión del mod 0.27.1).
 
 ## Poder mágico
 
@@ -183,6 +183,7 @@ Los textos (incluida la frase) están en `assets/draxatomic/lang/*.json`.
 ## Historial
 
 - 0.11.0: domo de barrera al cargar los Atomic (marca el área exacta); carga más corta (1,5 s) y más alcance (Atomic 48, hasta 160 con mejoras y compresión); tallado del cráter más rápido.
+- 0.27.1: texturas de los enemigos rehechas a 64x64 con sombreado: Niños del Culto con máscara y capa según el rango, Poseído con grietas que brillan, bandido, luchador, sabuesos, quimeras con costuras, murciélagos, gólem de limo, bestia de sombra y espectro (`tools/painter.py`).
 - 0.27.0: monstruos nuevos: Niños del Culto, Poseídos, bandidos, luchadores del foso, sabuesos y murciélagos de sangre, gólems de limo, bestias de sombra, espectros de maná, la Base del Culto con la Quimera Alfa y el Caballero del Vacío; materiales, recetas y logros nuevos.
 - 0.26.1: fragmentos 3D del Atomic y cristales de la sobrecompresión más grandes (se veían muy chicos de lejos).
 - 0.26.0: arreglo: los logros de derrotar a Crimson, Elizabeth, Aurora y al Caballero no se cargaban (formato de 26.x); ahora se dan desde el código.

@@ -214,6 +214,8 @@ public final class DemoClient {
             }
             case 3290 -> cmd(mc, "draxatomic test monsters");
             case 3340 -> shot("monsters");
+            case 3342 -> cmd(mc, "tp @s ~ ~ ~6 0 25");
+            case 3348 -> shot("monsters_close");
             case 3350 -> cmd(mc, "draxatomic city tp cult_base");
             case 3400 -> cmd(mc, "draxatomic city build");
             case 3420 -> cmd(mc, "draxatomic city view cult_base overview");
