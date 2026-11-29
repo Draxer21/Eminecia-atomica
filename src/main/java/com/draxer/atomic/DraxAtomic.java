@@ -21,6 +21,9 @@ public final class DraxAtomic {
     public static final String MOD_ID = "draxatomic";
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MOD_ID);
 
+    public static final DeferredHolder<Item, Item> GRIMOIRE = ITEMS.registerItem("grimoire",
+            properties -> new GrimoireItem(properties.stacksTo(1).rarity(Rarity.RARE)));
+
     public static final DeferredHolder<Item, Item> SLIME_SWORD = ITEMS.registerItem("slime_sword",
             properties -> new SlimeSwordItem(properties.sword(ToolMaterial.NETHERITE, 4.0F, -2.4F)
                     .fireResistant().rarity(Rarity.EPIC)));
@@ -46,6 +49,7 @@ public final class DraxAtomic {
 
     private static void addToTabs(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey() == CreativeModeTabs.COMBAT) {
+            event.accept(GRIMOIRE.value());
             event.accept(SLIME_SWORD.value());
             event.accept(SlimeSuit.HOOD.value());
             event.accept(SlimeSuit.COAT.value());

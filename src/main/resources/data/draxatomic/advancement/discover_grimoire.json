@@ -1,0 +1,1 @@
+{"criteria":{"library":{"trigger":"minecraft:player_generates_container_loot","conditions":{"loot_table":"minecraft:chests/stronghold_library"}},"dungeon":{"trigger":"minecraft:player_generates_container_loot","conditions":{"loot_table":"minecraft:chests/simple_dungeon"}}},"requirements":[["library","dungeon"]],"rewards":{"function":"draxatomic:discover_grimoire"}}

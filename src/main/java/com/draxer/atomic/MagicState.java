@@ -15,8 +15,8 @@ import java.util.Map;
  * @param xp          poder gastado desde el último punto ganado
  * @param skills      nivel de cada mejora (id de {@link Upgrade})
  */
-public record MagicState(int spell, int compression, int toggles, int points, int xp, Map<String, Integer> skills) {
-    public static final MagicState EMPTY = new MagicState(0, 0, 0, 0, 0, Map.of());
+public record MagicState(int spell, int compression, int toggles, int points, int xp, Map<String, Integer> skills, int learned) {
+    public static final MagicState EMPTY = new MagicState(0, 0, 0, 0, 0, Map.of(), 0);
 
     public static final com.mojang.serialization.MapCodec<MagicState> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
             Codec.INT.optionalFieldOf("spell", 0).forGetter(MagicState::spell),
@@ -24,8 +24,13 @@ public record MagicState(int spell, int compression, int toggles, int points, in
             Codec.INT.optionalFieldOf("toggles", 0).forGetter(MagicState::toggles),
             Codec.INT.optionalFieldOf("points", 0).forGetter(MagicState::points),
             Codec.INT.optionalFieldOf("xp", 0).forGetter(MagicState::xp),
-            Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("skills", Map.of()).forGetter(MagicState::skills))
+            Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("skills", Map.of()).forGetter(MagicState::skills),
+            Codec.INT.optionalFieldOf("learned", -1).forGetter(MagicState::learned))
             .apply(i, MagicState::new));
+
+    public MagicState learn(Spell selected) {
+        return new MagicState(selected.ordinal(), compression, toggles, points, xp, skills, learned | selected.bit());
+    }
 
     public int level(Upgrade upgrade) {
         return skills.getOrDefault(upgrade.id(), 0);
@@ -36,26 +41,26 @@ public record MagicState(int spell, int compression, int toggles, int points, in
     }
 
     public MagicState withSpell(int value) {
-        return new MagicState(value, compression, toggles, points, xp, skills);
+        return new MagicState(value, compression, toggles, points, xp, skills, learned);
     }
 
     public MagicState withCompression(int value) {
-        return new MagicState(spell, value, toggles, points, xp, skills);
+        return new MagicState(spell, value, toggles, points, xp, skills, learned);
     }
 
     public MagicState withToggle(Spell spell, boolean active) {
         int t = active ? toggles | spell.bit() : toggles & ~spell.bit();
-        return new MagicState(this.spell, compression, t, points, xp, skills);
+        return new MagicState(this.spell, compression, t, points, xp, skills, learned);
     }
 
     public MagicState withPoints(int points, int xp) {
-        return new MagicState(spell, compression, toggles, points, xp, skills);
+        return new MagicState(spell, compression, toggles, points, xp, skills, learned);
     }
 
     public MagicState withSkill(Upgrade upgrade, int level) {
         Map<String, Integer> map = new HashMap<>(skills);
         map.put(upgrade.id(), level);
-        return new MagicState(spell, compression, toggles, points, xp, map);
+        return new MagicState(spell, compression, toggles, points, xp, map, learned);
     }
 
     /** Hechizos: los de "toggle" se mantienen activos y gastan poder mientras duran. */

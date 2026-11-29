@@ -54,7 +54,7 @@ public final class ProjectionBeamEntity extends Entity {
         this.entityData.set(CHANNEL, channel);
         this.entityData.set(IMPACT, impact);
         if (impact) this.entityData.set(IMPACT_TICK, this.tickCount);
-        this.expiresAt = this.level().getGameTime() + 5L;
+        this.expiresAt = this.level().getGameTime() + 9L;
     }
 
     public Vec3 beamDelta() {
