@@ -79,8 +79,8 @@ public final class ProjectionBeamRenderer extends EntityRenderer<ProjectionBeamE
         Vec3 start = axis.scale(startDistance);
         double visibleLength = Math.max(0.0, length - startDistance);
         float pulse = (float) (0.88 + 0.12 * Math.sin(state.ageInTicks * 0.32));
-        float radius = state.radius * (quality == ProjectionConfig.Quality.CINEMATIC ? 1.18F : 1.0F);
-        float phase = state.ageInTicks * 0.075F;
+        float radius = state.radius * ProjectionConfig.amplitude() * (quality == ProjectionConfig.Quality.CINEMATIC ? 1.18F : 1.0F);
+        float phase = state.ageInTicks * 0.32F;
 
         poseStack.pushPose();
         collector.submitCustomGeometry(poseStack, EMISSIVE, (pose, buffer) -> {
@@ -93,13 +93,19 @@ public final class ProjectionBeamRenderer extends EntityRenderer<ProjectionBeamE
                 for (int i = 0; i < haloPlanes; i++) {
                     double angle = Math.PI * i / haloPlanes + phase * 0.25;
                     Vec3 across = side.scale(Math.cos(angle)).add(up.scale(Math.sin(angle))).normalize();
-                    int alpha = quality == ProjectionConfig.Quality.LIGHT ? 44 : quality == ProjectionConfig.Quality.NORMAL ? 64 : 72;
-                    emitRibbon(buffer, pose, start, delta, across, radius * (quality == ProjectionConfig.Quality.LIGHT ? 1.55 : 1.9),
+                    int alpha = quality == ProjectionConfig.Quality.LIGHT ? 76 : quality == ProjectionConfig.Quality.NORMAL ? 100 : 118;
+                    emitRibbon(buffer, pose, start, delta, across, radius * (quality == ProjectionConfig.Quality.LIGHT ? 2.1 : 2.7),
                             phase, 190, 45, 255, (int) (alpha * pulse));
                 }
 
-                emitCore(buffer, pose, start, delta, side, up, state.channel ? radius * 0.24 : radius * 0.30,
+                emitCore(buffer, pose, start, delta, side, up, state.channel ? radius * 0.55 : radius * 0.62,
                         phase, state.channel ? 235 : 250);
+
+                float travel = state.channel ? (state.ageInTicks % 8.0F) / 8.0F : Math.min(1.0F, state.ageInTicks / 6.0F);
+                Vec3 traveler = start.add(axis.scale(visibleLength * travel));
+                emitRing(buffer, pose, traveler, axis, side, up, radius * 1.7, radius * 0.24,
+                        quality == ProjectionConfig.Quality.LIGHT ? 16 : 24, phase,
+                        245, 232, 255, 220);
 
                 int ringCount = switch (quality) {
                     case LIGHT -> 1;
@@ -121,9 +127,12 @@ public final class ProjectionBeamRenderer extends EntityRenderer<ProjectionBeamE
                 if (impactAge >= 0 && impactAge < 4) {
                     float fade = 1.0F - impactAge / 4.0F;
                     Vec3 end = delta;
-                    double impactRadius = (0.10 + impactAge * 0.045) * (state.channel ? 0.72 : 1.0);
-                    emitRing(buffer, pose, end, axis, side, up, impactRadius, 0.018, 16, phase,
-                            245, 218, 255, (int) ((state.channel ? 105 : 180) * fade));
+                    double impactRadius = (0.30 + impactAge * 0.16) * ProjectionConfig.impact() * (state.channel ? 0.72 : 1.0);
+                    int impactAlpha = (int) ((state.channel ? 150 : 230) * fade);
+                    emitRing(buffer, pose, end, axis, side, up, impactRadius, 0.055, 24, phase,
+                            245, 218, 255, impactAlpha);
+                    emitRing(buffer, pose, end, axis, side, up, impactRadius * 0.52, 0.04, 18, -phase,
+                            205, 72, 255, (int) (impactAlpha * 0.78));
                 }
             }
         });

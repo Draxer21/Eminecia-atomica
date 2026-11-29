@@ -265,7 +265,10 @@ public final class Magic {
         switch (action) {
             case MagicPayloads.NEXT, MagicPayloads.PREV -> {
                 int next = s.spell() + (action == MagicPayloads.NEXT ? 1 : -1);
+                int step = action == MagicPayloads.NEXT ? 1 : -1;
+                for (int i = 0; i < MagicState.Spell.values().length && !knows(player, MagicState.Spell.of(next)); i++) next += step;
                 MagicState.Spell spell = MagicState.Spell.of(next);
+                if (!knows(player, spell)) return;
                 set(player, s.withSpell(spell.ordinal()));
                 player.sendOverlayMessage(spellLine(player, spell));
             }
@@ -322,9 +325,23 @@ public final class Magic {
 
     // ---------------------------------------------------------------- hechizos
 
+    static boolean knows(ServerPlayer player, MagicState.Spell spell) {
+        return player.isCreative() || (state(player).learned() & spell.bit()) != 0
+                || (spell.blood() && Vampires.knowsBloodMagic(player));
+    }
+
+    static void learn(ServerPlayer player, MagicState.Spell spell) {
+        set(player, state(player).learn(spell));
+        player.sendOverlayMessage(spellLine(player, spell));
+    }
+
     static void cast(ServerPlayer player, MagicState.Spell spell) {
         ServerLevel level = (ServerLevel) player.level();
         MagicState s = state(player);
+        if (!knows(player, spell)) {
+            player.sendOverlayMessage(Component.translatable("message.draxatomic.need_grimoire"));
+            return;
+        }
         Progression.dailyProgress(player, Progression.Daily.CAST, 1);
         if (spell.blood() && !Vampires.knowsBloodMagic(player) && !player.isCreative()) {
             player.sendOverlayMessage(Component.translatable("message.draxatomic.blood_unknown").withStyle(ChatFormatting.DARK_RED));
@@ -564,7 +581,7 @@ public final class Magic {
     }
 
     private static float projectionVisualRadius(float mult) {
-        return (float) Math.min(0.24, 0.10 + 0.025 * Math.max(0, mult - 1));
+        return (float) Math.min(0.55, 0.25 + 0.02 * Math.max(0, mult - 1));
     }
 
     private static void stopProjectionVisual(UUID id) {
@@ -599,6 +616,7 @@ public final class Magic {
             stopProjectionVisual(player.getUUID());
             return;
         }
+        if (!knows(player, spell)) return;
         int t = ++hold.ticks()[0];
         if (t < HOLD_DELAY) return;
         if (t == HOLD_DELAY) {
@@ -740,13 +758,28 @@ public final class Magic {
             int ticks = t + 1;
             COMPRESSING.put(id, ticks);
             // Aura que se cierra sobre la mano.
-            // Anillo que se cierra alrededor de los pies (lejos de la cámara).
-            double r = 2.2 - (ticks % interval) / (double) interval * 1.2;
+            // Energía que converge desde el anillo exterior hasta el cuerpo.
+            double progress = (ticks % interval) / (double) interval;
+            double r = 2.8 - progress * 2.45;
             if (ticks % 2 == 0) {
-                for (int i = 0; i < 6; i++) {
-                    double a = ticks * 0.4 + i * Math.PI / 3;
-                    level.sendParticles(s.compression() >= 2 ? SMALL_DENSE : SMALL, player.getX() + Math.cos(a) * r, player.getY() + 0.15,
-                            player.getZ() + Math.sin(a) * r, 1, 0, 0, 0, 0);
+                int levelEnergy = Math.min(6, s.compression());
+                int spokes = 6 + levelEnergy * 2;
+                for (int i = 0; i < spokes; i++) {
+                    double a = ticks * 0.4 + i * Math.PI * 2 / spokes;
+                    double y = player.getY() + 0.2 + (i % 3) * 0.48;
+                    level.sendParticles(s.compression() >= 2 ? SMALL_DENSE : SMALL,
+                            player.getX() + Math.cos(a) * r, y, player.getZ() + Math.sin(a) * r,
+                            1, -Math.cos(a) * 0.10, 0.06, -Math.sin(a) * 0.10, 0.02);
+                }
+                // Descargas violetas alrededor del cuerpo: crecen con la compresión, con tope fijo.
+                if (s.compression() > 0 && ticks % 4 == 0) {
+                    for (int i = 0; i < Math.min(6, s.compression()); i++) {
+                        double a = ticks * 0.27 + i * Math.PI * 2 / Math.min(6, s.compression());
+                        double y = player.getY() + 0.35 + (i % 3) * 0.55;
+                        level.sendParticles(ParticleTypes.ELECTRIC_SPARK,
+                                player.getX() + Math.cos(a) * 0.45, y, player.getZ() + Math.sin(a) * 0.45,
+                                1, Math.cos(a) * 0.08, (i % 2 == 0 ? 0.08 : -0.08), Math.sin(a) * 0.08, 0.01);
+                    }
                 }
             }
             if (ticks % interval == 0 && s.compression() < maxCompression(player) + OVERLOAD_LEVELS) {
@@ -777,7 +810,13 @@ public final class Magic {
             // Dentro del Santuario la magia comprimida es lo único que no se pierde: no se disipa.
             int idle = Cities.inSanctuary(level, player) ? 0 : COMPRESSION_IDLE.merge(id, 1, Integer::sum);
             if (player.tickCount % 8 == 0) {
-                level.sendParticles(SMALL_DENSE, player.getX(), player.getY() + 0.1, player.getZ(), s.compression(), 0.4, 0.02, 0.4, 0);
+                level.sendParticles(SMALL_DENSE, player.getX(), player.getY() + 0.1, player.getZ(), Math.min(12, s.compression() * 2), 0.4, 0.02, 0.4, 0);
+                for (int i = 0; i < Math.min(6, s.compression()); i++) {
+                    double a = player.tickCount * 0.21 + i * Math.PI / 3;
+                    level.sendParticles(ParticleTypes.ELECTRIC_SPARK, player.getX() + Math.cos(a) * 0.5,
+                            player.getY() + 0.35 + (i % 3) * 0.5, player.getZ() + Math.sin(a) * 0.5,
+                            1, Math.cos(a) * 0.06, 0.04, Math.sin(a) * 0.06, 0.01);
+                }
             }
             if (idle >= 300) {
                 COMPRESSION_IDLE.put(id, 0);

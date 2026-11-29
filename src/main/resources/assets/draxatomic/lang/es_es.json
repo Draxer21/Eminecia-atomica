@@ -1,4 +1,6 @@
 {
+  "item.draxatomic.grimoire": "Grimorio por descifrar",
+  "message.draxatomic.need_grimoire": "Lee un grimorio para aprender hechizos.",
   "item.draxatomic.slime_sword": "Espada de Slime",
   "tooltip.draxatomic.slime_sword.1": "Una hoja de slime negro cargada de poder mágico.",
   "message.draxatomic.no_power": "Te falta poder mágico: necesitas %s.",

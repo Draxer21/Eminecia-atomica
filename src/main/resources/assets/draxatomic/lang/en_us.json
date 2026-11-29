@@ -1,4 +1,6 @@
 {
+  "item.draxatomic.grimoire": "Undeciphered Grimoire",
+  "message.draxatomic.need_grimoire": "Read a grimoire to learn spells.",
   "item.draxatomic.slime_sword": "Slime Sword",
   "tooltip.draxatomic.slime_sword.1": "A blade of black slime brimming with magical power.",
   "message.draxatomic.no_power": "Not enough magical power: you need %s.",
