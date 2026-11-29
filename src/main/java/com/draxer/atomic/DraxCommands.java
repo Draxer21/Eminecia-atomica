@@ -284,10 +284,11 @@ public final class DraxCommands {
         var types = Monsters.all();
         int count = 0;
         for (int i = 0; i < types.size(); i++) {
-            boolean front = i < 6;
-            int idx = front ? i : i - 6;
-            int n = front ? 6 : types.size() - 6;
-            double spacing = front ? 1.6 : 2.6;
+            // Las bestias (más bajas) delante; los humanoides detrás.
+            boolean front = i >= 6;
+            int idx = front ? i - 6 : i;
+            int n = front ? types.size() - 6 : 6;
+            double spacing = front ? 2.4 : 1.8;
             Vec3 at = player.position().add(look.scale(front ? 6 : 11)).add(side.scale((idx - (n - 1) / 2.0) * spacing));
             int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) Math.floor(at.x), (int) Math.floor(at.z));
             @SuppressWarnings("unchecked")
