@@ -147,9 +147,10 @@ public final class SkillScreen extends Screen {
         int found = 0;
         for (SpellCombos.Combo c : SpellCombos.Combo.values()) if (k.discovered(c)) found++;
         Component combosLabel = Component.translatable("gui.draxatomic.skills.combos", found, SpellCombos.Combo.values().length);
-        int cx = right() + W - this.font.width(combosLabel);
+        // Sobre la columna de mejoras, para no pisar el título de los hechizos.
+        int cx = left();
         graphics.text(this.font, combosLabel, cx, TOP - 12, 0xFFFFD54A);
-        if (mouseX >= cx && mouseX < right() + W && mouseY >= TOP - 13 && mouseY < TOP - 2) {
+        if (mouseX >= cx && mouseX < cx + this.font.width(combosLabel) && mouseY >= TOP - 13 && mouseY < TOP - 2) {
             tip.add(Component.translatable("gui.draxatomic.skills.combos_title", Mastery.COMBO_LEVEL));
             for (SpellCombos.Combo c : SpellCombos.Combo.values()) {
                 Component recipe = Component.translatable(c.kind() == SpellCombos.Kind.ACTIVE ? "gui.draxatomic.skills.combo_active" : "gui.draxatomic.skills.combo_chain",
