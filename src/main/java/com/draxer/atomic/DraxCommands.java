@@ -162,7 +162,10 @@ public final class DraxCommands {
                                 st = st.learn(spell);
                                 if (st.masteryXp(spell) < Mastery.xpFor(Mastery.COMBO_LEVEL)) st = st.withMastery(spell, Mastery.xpFor(Mastery.COMBO_LEVEL));
                             }
-                            Magic.setState(player, st.withSpell(MagicState.Spell.PROJECTION.ordinal()));
+                            // Un ejemplo de tejido de cuatro piezas, ya elegido.
+                            st = st.withWoven(0, java.util.List.of(MagicState.Spell.PROJECTION, MagicState.Spell.OVERLOAD,
+                                    MagicState.Spell.SHADOW_MODE, MagicState.Spell.BLOOD_DRAIN));
+                            Magic.setState(player, st.withSpell(MagicState.Spell.PROJECTION.ordinal()).withWeave(0));
                             for (net.minecraft.world.item.Item item : Grimoires.all()) player.getInventory().add(new net.minecraft.world.item.ItemStack(item));
                             return 1;
                         }))

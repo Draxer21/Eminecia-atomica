@@ -87,7 +87,7 @@ public final class Magic {
         sync(player);
     }
 
-    /** Para Mastery, Grimoires y SpellCombos (mismo guardado y sincronización). */
+    /** Para Mastery, Grimoires y SpellWeaver (mismo guardado y sincronización). */
     static void setState(ServerPlayer player, MagicState state) {
         set(player, state);
     }
@@ -101,7 +101,13 @@ public final class Magic {
         // Lo que sabe: hechizos aprendidos, combinaciones y maestría (para la pantalla K y el HUD).
         List<Integer> mastery = new ArrayList<>();
         for (MagicState.Spell spell : MagicState.Spell.values()) mastery.add(knows(player, spell) ? s.masteryXp(spell) : -1);
-        PacketDistributor.sendToPlayer(player, new MagicPayloads.Knowledge(s.combos(), mastery));
+        List<Integer> woven = new ArrayList<>();
+        for (int slot = 0; slot < SpellWeaver.SLOTS; slot++) {
+            List<MagicState.Spell> parts = s.woven(slot);
+            woven.add(parts.size());
+            for (MagicState.Spell part : parts) woven.add(part.ordinal());
+        }
+        PacketDistributor.sendToPlayer(player, new MagicPayloads.Knowledge(s.stability(), s.weave(), mastery, woven));
     }
 
     // ---------------------------------------------------------------- multiplicadores
@@ -284,16 +290,39 @@ public final class Magic {
         MagicState s = state(player);
         switch (action) {
             case MagicPayloads.NEXT, MagicPayloads.PREV -> {
-                int next = s.spell() + (action == MagicPayloads.NEXT ? 1 : -1);
+                // Recorre los hechizos aprendidos y, después, los hechizos tejidos.
+                int spells = MagicState.Spell.values().length;
+                int total = spells + SpellWeaver.SLOTS;
                 int step = action == MagicPayloads.NEXT ? 1 : -1;
-                for (int i = 0; i < MagicState.Spell.values().length && !knows(player, MagicState.Spell.of(next)); i++) next += step;
-                MagicState.Spell spell = MagicState.Spell.of(next);
-                if (!knows(player, spell)) return;
-                set(player, s.withSpell(spell.ordinal()));
-                player.sendOverlayMessage(spellLine(player, spell));
+                int at = s.weave() >= 0 ? spells + s.weave() : s.spell();
+                for (int i = 0; i < total; i++) {
+                    at = Math.floorMod(at + step, total);
+                    if (at < spells ? knows(player, MagicState.Spell.values()[at]) : s.woven(at - spells).size() >= 2) break;
+                }
+                if (at < spells) {
+                    MagicState.Spell spell = MagicState.Spell.values()[at];
+                    if (!knows(player, spell)) return;
+                    set(player, s.withSpell(spell.ordinal()));
+                    player.sendOverlayMessage(spellLine(player, spell));
+                } else {
+                    int slot = at - spells;
+                    if (s.woven(slot).size() < 2) return;
+                    set(player, s.withWeave(slot));
+                    player.sendOverlayMessage(Component.literal("✧ ").append(SpellWeaver.name(s.woven(slot)))
+                            .append(Component.literal(" · " + SpellWeaver.cost(player, s.woven(slot)))).withStyle(ChatFormatting.LIGHT_PURPLE));
+                }
             }
-            case MagicPayloads.SELECT -> set(player, s.withSpell(MagicState.Spell.of(arg).ordinal()));
-            case MagicPayloads.CAST -> cast(player, MagicState.Spell.of(s.spell()));
+            case MagicPayloads.SELECT -> {
+                if (arg >= 100) {
+                    if (s.woven(arg - 100).size() >= 2) set(player, s.withWeave(arg - 100));
+                } else {
+                    set(player, s.withSpell(MagicState.Spell.of(arg).ordinal()));
+                }
+            }
+            case MagicPayloads.CAST -> {
+                if (s.weave() >= 0) SpellWeaver.cast(player, s.weave());
+                else cast(player, MagicState.Spell.of(s.spell()));
+            }
             case MagicPayloads.HOLD_START -> {
                 stopProjectionVisual(player.getUUID());
                 HOLDING.put(player.getUUID(), new Hold(new int[] {0}, new float[] {0}));
@@ -315,7 +344,7 @@ public final class Magic {
             HOLDING.remove(player.getUUID());
             stopProjectionVisual(player.getUUID());
             Mastery.forget(player.getUUID());
-            SpellCombos.forget(player.getUUID());
+            SpellWeaver.forget(player.getUUID());
         }
     }
 
@@ -394,24 +423,11 @@ public final class Magic {
             if (active && spell == MagicState.Spell.SHADOW_STEALTH) player.removeEffect(MobEffects.INVISIBILITY);
             return;
         }
-        // ¿Combinación? (un sostenido activo + este hechizo, o dos hechizos seguidos).
-        SpellCombos.Combo combo = SpellCombos.find(player, spell);
-        if (combo != null) {
-            int total = spellCost(player, spell) + cost(player, combo.extra());
-            if (!Mana.spend(player, total)) {
-                noPower(player, total);
-                return;
-            }
-            SpellCombos.perform(level, player, combo);
-            SpellCombos.cast(player, spell);
-            return;
-        }
         int cost = spellCost(player, spell);
         if (spell != MagicState.Spell.SLIME_FORGE && !Mana.spend(player, cost)) {
             noPower(player, cost);
             return;
         }
-        SpellCombos.cast(player, spell);
         switch (spell) {
             case SHADOW_STEP -> shadowStep(level, player);
             case PROJECTION -> projection(level, player);
@@ -427,17 +443,11 @@ public final class Magic {
     }
 
     private static final DustParticleOptions SHADOW_SMOKE = new DustParticleOptions(0x0A0612, 1.8F);
-    /** Contraataques reforzados con la armadura de slime (combinación). */
-    private static final java.util.Set<UUID> SLIME_COUNTER = new java.util.HashSet<>();
-
-    /** Abre la ventana de contraataque; {@code slime}: la versión combinada con la Armadura de slime. */
-    static void openCounter(ServerLevel level, ServerPlayer player, int ticks, boolean slime) {
+    /** Abre la ventana de contraataque. */
+    static void openCounter(ServerLevel level, ServerPlayer player, int ticks, boolean unused) {
         COUNTER.put(player.getUUID(), level.getGameTime() + ticks);
-        if (slime) SLIME_COUNTER.add(player.getUUID());
-        else SLIME_COUNTER.remove(player.getUUID());
-        level.sendParticles(slime ? ModParticles.ENERGY_PETAL.value() : SMALL, player.getX(), player.getY() + 0.5, player.getZ(),
-                slime ? 30 : 20, 0.5, 0.25, 0.5, 0);
-        level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.SHIELD_BLOCK.value(), SoundSource.PLAYERS, 0.8F, slime ? 1.0F : 1.6F);
+        level.sendParticles(SMALL, player.getX(), player.getY() + 0.5, player.getZ(), 20, 0.5, 0.25, 0.5, 0);
+        level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.SHIELD_BLOCK.value(), SoundSource.PLAYERS, 0.8F, 1.6F);
     }
 
     /** Entrar en modo Shadow: estallido de sombra y una frase al azar. */
@@ -669,7 +679,7 @@ public final class Magic {
         Hold hold = HOLDING.get(player.getUUID());
         if (hold == null) return;
         MagicState.Spell spell = MagicState.Spell.of(state(player).spell());
-        if (spell != MagicState.Spell.PROJECTION && spell != MagicState.Spell.SHADOW_STEP) {
+        if (state(player).weave() >= 0 || spell != MagicState.Spell.PROJECTION && spell != MagicState.Spell.SHADOW_STEP) {
             stopProjectionVisual(player.getUUID());
             return;
         }
@@ -1047,12 +1057,10 @@ public final class Magic {
         if (until != null && level.getGameTime() <= until && event.getSource().getDirectEntity() instanceof LivingEntity attacker
                 && attacker != player) {
             COUNTER.remove(player.getUUID());
-            boolean slime = SLIME_COUNTER.remove(player.getUUID());
             event.setCanceled(true);
-            float mult = consumeCompression(player) * power(player, MagicState.Spell.COUNTER) * (slime ? 1.5F : 1.0F);
+            float mult = consumeCompression(player) * power(player, MagicState.Spell.COUNTER);
             attacker.hurtServer(level, level.damageSources().playerAttack(player), event.getAmount() * 2.0F * mult + 6.0F);
             Mastery.gain(player, MagicState.Spell.COUNTER, 12, attacker);
-            if (slime) SpellCombos.slimeBurst(level, player, event.getAmount() * mult);
             Vec3 push = attacker.position().subtract(player.position()).normalize().scale(1.2);
             attacker.push(push.x, 0.3, push.z);
             attacker.hurtMarked = true;

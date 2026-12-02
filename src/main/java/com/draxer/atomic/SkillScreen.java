@@ -53,6 +53,10 @@ public final class SkillScreen extends Screen {
                 return true;
             }
         }
+        if (mx >= left() && mx < left() + this.font.width(Component.translatable("gui.draxatomic.skills.weave")) && my >= TOP - 13 && my < TOP - 2) {
+            this.minecraft.setScreen(new WeaveScreen(this));
+            return true;
+        }
         MagicState.Spell[] spells = MagicState.Spell.values();
         MagicPayloads.Knowledge k = MagicPayloads.Knowledge.latest;
         for (int i = 0; i < spells.length; i++) {
@@ -143,24 +147,11 @@ public final class SkillScreen extends Screen {
                         Math.round((1 - Mastery.costFactor(lvl)) * 100), Math.round((Mastery.powerFactor(lvl) - 1) * 100)));
             }
         }
-        // Combinaciones: al pasar el mouse, la lista.
-        int found = 0;
-        for (SpellCombos.Combo c : SpellCombos.Combo.values()) if (k.discovered(c)) found++;
-        Component combosLabel = Component.translatable("gui.draxatomic.skills.combos", found, SpellCombos.Combo.values().length);
-        // Sobre la columna de mejoras, para no pisar el título de los hechizos.
-        int cx = left();
-        graphics.text(this.font, combosLabel, cx, TOP - 12, 0xFFFFD54A);
-        if (mouseX >= cx && mouseX < cx + this.font.width(combosLabel) && mouseY >= TOP - 13 && mouseY < TOP - 2) {
-            tip.add(Component.translatable("gui.draxatomic.skills.combos_title", Mastery.COMBO_LEVEL));
-            for (SpellCombos.Combo c : SpellCombos.Combo.values()) {
-                Component recipe = Component.translatable(c.kind() == SpellCombos.Kind.ACTIVE ? "gui.draxatomic.skills.combo_active" : "gui.draxatomic.skills.combo_chain",
-                        Component.translatable("spell.draxatomic." + c.first().id()),
-                        k.discovered(c) ? Component.translatable("spell.draxatomic." + c.second().id()) : Component.literal("?"));
-                tip.add(k.discovered(c)
-                        ? Component.literal("★ ").append(Component.translatable("combo.draxatomic." + c.id())).append(Component.literal(" — ")).append(recipe)
-                        : Component.literal("☆ ??? — ").append(recipe));
-            }
-        }
+        // Telar: abre la pantalla para tejer hechizos.
+        Component weaveLabel = Component.translatable("gui.draxatomic.skills.weave");
+        boolean weaveHover = mouseX >= left() && mouseX < left() + this.font.width(weaveLabel) && mouseY >= TOP - 13 && mouseY < TOP - 2;
+        graphics.text(this.font, weaveLabel, left(), TOP - 12, weaveHover ? 0xFFFFF0A0 : 0xFFFFD54A);
+        if (weaveHover) tip.add(Component.translatable("gui.draxatomic.skills.weave_tip"));
         graphics.centeredText(this.font, Component.translatable("gui.draxatomic.skills.keys"), this.width / 2, this.height - 14, 0xFF8A8098);
         if (!tip.isEmpty()) {
             int w = 0;

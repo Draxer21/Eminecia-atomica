@@ -80,17 +80,20 @@ public final class MagicPayloads {
 
     /**
      * Servidor → cliente: lo que el jugador sabe. {@code mastery}: experiencia de maestría de cada
-     * hechizo en el orden de {@link MagicState.Spell}, o -1 si no lo conoce.
+     * hechizo en el orden de {@link MagicState.Spell}, o -1 si no lo conoce. {@code woven}: por cada
+     * espacio de tejido, cuántas piezas tiene y luego sus hechizos (ordinales).
      */
-    public record Knowledge(int combos, List<Integer> mastery) implements CustomPacketPayload {
+    public record Knowledge(int stability, int weave, List<Integer> mastery, List<Integer> woven) implements CustomPacketPayload {
         public static final CustomPacketPayload.Type<Knowledge> TYPE =
                 new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath(DraxAtomic.MOD_ID, "magic_knowledge"));
         public static final StreamCodec<ByteBuf, Knowledge> STREAM_CODEC = StreamCodec.composite(
-                ByteBufCodecs.VAR_INT, Knowledge::combos,
+                ByteBufCodecs.VAR_INT, Knowledge::stability,
+                ByteBufCodecs.VAR_INT, Knowledge::weave,
                 ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list()), Knowledge::mastery,
+                ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list()), Knowledge::woven,
                 Knowledge::new);
 
-        public static volatile Knowledge latest = new Knowledge(0, List.of());
+        public static volatile Knowledge latest = new Knowledge(0, -1, List.of(), List.of());
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -105,8 +108,38 @@ public final class MagicPayloads {
             return spell.ordinal() < mastery.size() ? Math.max(0, mastery.get(spell.ordinal())) : 0;
         }
 
-        public boolean discovered(SpellCombos.Combo combo) {
-            return (combos & combo.bit()) != 0;
+        /** Las piezas del hechizo tejido de un espacio. */
+        public List<MagicState.Spell> woven(int slot) {
+            int i = 0;
+            for (int s = 0; i < woven.size(); s++) {
+                int n = woven.get(i);
+                if (s == slot) {
+                    List<MagicState.Spell> parts = new java.util.ArrayList<>();
+                    for (int k = 1; k <= n && i + k < woven.size(); k++) parts.add(MagicState.Spell.values()[woven.get(i + k)]);
+                    return parts;
+                }
+                i += n + 1;
+            }
+            return List.of();
+        }
+    }
+
+    /** Cliente → servidor: guarda un hechizo tejido (piezas vacías = borrar el espacio). */
+    public record Weave(int slot, List<Integer> parts) implements CustomPacketPayload {
+        public static final CustomPacketPayload.Type<Weave> TYPE =
+                new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath(DraxAtomic.MOD_ID, "magic_weave"));
+        public static final StreamCodec<ByteBuf, Weave> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Weave::slot,
+                ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list()), Weave::parts,
+                Weave::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+
+        static void handle(Weave payload, IPayloadContext context) {
+            if (context.player() instanceof ServerPlayer player) SpellWeaver.save(player, payload.slot(), payload.parts());
         }
     }
 }

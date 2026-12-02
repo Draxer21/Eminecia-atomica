@@ -100,10 +100,16 @@ public final class MagicClient {
         boolean show = player.getMainHandItem().getItem() instanceof SlimeSwordItem || s.compression() > 0 || s.toggles() != 0 || s.xp() > 0 || s.points() > 0;
         if (!show) return;
         int x = cx + 91 + 8;
-        int mastery = Mastery.level(MagicPayloads.Knowledge.latest.masteryXp(spell));
-        Component spellLabel = Component.literal("✦ ").append(name);
-        if (mastery > 0) spellLabel = spellLabel.copy().append(Component.literal(" ✧" + mastery).withColor(mastery >= Mastery.MAX_LEVEL ? 0xFFD54A : 0xB07CFF));
-        graphics.text(mc.font, spellLabel, x, y - 10, s.on(spell) ? 0xFFB8F5C4 : 0xFFD9B8FF);
+        MagicPayloads.Knowledge knowledge = MagicPayloads.Knowledge.latest;
+        if (knowledge.weave() >= 0 && knowledge.woven(knowledge.weave()).size() >= 2) {
+            // Hechizo tejido elegido.
+            graphics.text(mc.font, Component.literal("✧ ").append(SpellWeaver.name(knowledge.woven(knowledge.weave()))), x, y - 10, 0xFFFFD54A);
+        } else {
+            int mastery = Mastery.level(knowledge.masteryXp(spell));
+            Component spellLabel = Component.literal("✦ ").append(name);
+            if (mastery > 0) spellLabel = spellLabel.copy().append(Component.literal(" ✧" + mastery).withColor(mastery >= Mastery.MAX_LEVEL ? 0xFFD54A : 0xB07CFF));
+            graphics.text(mc.font, spellLabel, x, y - 10, s.on(spell) ? 0xFFB8F5C4 : 0xFFD9B8FF);
+        }
         // Compresión: rombos llenos por nivel.
         int max = 3 + s.level(MagicState.Upgrade.COMPRESSION) + s.tolerance();
         // Por encima del límite (sobrecompresión) los rombos salen en rojo.

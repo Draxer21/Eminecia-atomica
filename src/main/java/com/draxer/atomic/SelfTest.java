@@ -152,25 +152,28 @@ public final class SelfTest {
                 }
                 if (!taught) problems.add("sin grimorio: " + spell.id());
             }
-            java.util.Set<String> ids = new java.util.HashSet<>();
-            for (SpellCombos.Combo c : SpellCombos.Combo.values()) {
-                if (!ids.add(c.id())) problems.add("combo repetido: " + c.id());
-                if (c.second().toggle()) problems.add("combo con sostenido al final: " + c.id());
-                if (c.kind() == SpellCombos.Kind.ACTIVE && !c.first().toggle()) problems.add("combo activo sin sostenido: " + c.id());
-            }
-            if (SpellCombos.Combo.values().length > 31 || MagicState.Spell.values().length > 31) problems.add("demasiados bits");
+            // Motor de tejido: formas, nombres, probabilidades y costos con muchas piezas.
+            List<MagicState.Spell> big = List.of(MagicState.Spell.PROJECTION, MagicState.Spell.OVERLOAD, MagicState.Spell.SHADOW_MODE,
+                    MagicState.Spell.BLOOD_DRAIN, MagicState.Spell.MANA_SENSE, MagicState.Spell.FLIGHT);
+            if (SpellWeaver.form(big) != SpellWeaver.Form.BEAM || SpellWeaver.runes(big).size() != 5) problems.add("forma/runas");
+            if (SpellWeaver.form(List.of(MagicState.Spell.OVERLOAD, MagicState.Spell.AWAKENING)) != SpellWeaver.Form.NOVA) problems.add("estallido");
+            if (!(SpellWeaver.chance(2, 3, 0) > 0.9F) || !(SpellWeaver.chance(6, 3, 0) < 0.2F) || !(SpellWeaver.chance(2, 0, 0) < 0.3F)) problems.add("probabilidad");
+            if (SpellWeaver.capacity(10) != SpellWeaver.MAX_PARTS || SpellWeaver.capacity(2) != 1) problems.add("capacidad");
+            String name = SpellWeaver.name(big).getString();
+            if (name.isEmpty()) problems.add("nombre");
+            LOG.info("DRAXTEST weave name={}", name);
             for (int n = 0; n <= Mastery.MAX_LEVEL; n++) {
                 if (Mastery.level(Mastery.xpFor(n)) != n) problems.add("curva de maestría: " + n);
             }
             // Guardado: la maestría y las combinaciones sobreviven al guardar y cargar.
             MagicState st = MagicState.EMPTY.learn(MagicState.Spell.PROJECTION).withMastery(MagicState.Spell.PROJECTION, 777)
-                    .withCombo(SpellCombos.Combo.OVERLOADED_PROJECTION);
+                    .withStability(2).withWoven(3, big).withWeave(3);
             var tag = MagicState.CODEC.codec().encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, st).getOrThrow();
             MagicState back = MagicState.CODEC.codec().parse(net.minecraft.nbt.NbtOps.INSTANCE, tag).getOrThrow();
-            if (back.masteryXp(MagicState.Spell.PROJECTION) != 777 || !back.discovered(SpellCombos.Combo.OVERLOADED_PROJECTION)
+            if (back.masteryXp(MagicState.Spell.PROJECTION) != 777 || back.stability() != 2 || !back.woven(3).equals(big) || back.weave() != 3
                     || !back.knows(MagicState.Spell.PROJECTION) || back.knows(MagicState.Spell.FLIGHT)) problems.add("guardado");
-            LOG.info("DRAXTEST magic ok={} spells={} combos={} grimoires={} problems={}", problems.isEmpty(),
-                    MagicState.Spell.values().length, SpellCombos.Combo.values().length, Grimoires.all().size(), problems);
+            LOG.info("DRAXTEST magic ok={} spells={} grimoires={} problems={}", problems.isEmpty(),
+                    MagicState.Spell.values().length, Grimoires.all().size(), problems);
         });
         LOG.info("DRAXTEST done");
     }

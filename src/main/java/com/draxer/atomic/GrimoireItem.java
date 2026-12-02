@@ -23,7 +23,7 @@ import net.minecraft.world.level.Level;
  * <ul>
  *   <li>{@link Rarity#ANY} — el "Grimorio por descifrar" original: cualquier hechizo (menos los de sangre).</li>
  *   <li>{@link Rarity#COMMON} / {@link Rarity#RARE} — de una escuela: hechizos básicos / avanzados.</li>
- *   <li>{@link Rarity#FORBIDDEN} — no enseña hechizos: revela una combinación.</li>
+ *   <li>{@link Rarity#FORBIDDEN} — no enseña hechizos: hace más estable el tejido de hechizos (hasta 5 veces).</li>
  * </ul>
  *
  * Si ya sabes todo lo que podría enseñarte, no se pierde: se convierte en maestría de esos hechizos.
@@ -91,9 +91,12 @@ public final class GrimoireItem extends Item {
     /** Lee el grimorio. Devuelve false si no sirvió de nada (y no se gasta). */
     boolean read(ServerPlayer reader) {
         if (rarity == Rarity.FORBIDDEN) {
-            var hidden = Arrays.stream(SpellCombos.Combo.values()).filter(c -> !Magic.state(reader).discovered(c)).toList();
-            if (!hidden.isEmpty()) {
-                SpellCombos.discover(reader, hidden.get(reader.getRandom().nextInt(hidden.size())));
+            // Saber prohibido: el tejido de hechizos se vuelve más estable.
+            MagicState st = Magic.state(reader);
+            if (st.stability() < SpellWeaver.MAX_STABILITY) {
+                Magic.setState(reader, st.withStability(st.stability() + 1));
+                reader.sendSystemMessage(Component.translatable("message.draxatomic.grimoire_stability", st.stability() + 1, SpellWeaver.MAX_STABILITY)
+                        .withStyle(ChatFormatting.DARK_PURPLE));
                 return true;
             }
             return toMastery(reader, Arrays.stream(MagicState.Spell.values()).filter(s -> Magic.knows(reader, s)).toList());
