@@ -1,5 +1,7 @@
 package com.draxer.atomic;
 
+import java.util.List;
+
 import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
@@ -138,6 +140,37 @@ public final class SelfTest {
             // Muestra en el registro el error del comando si lo hubiera.
             level.getServer().getCommands().performPrefixedCommand(level.getServer().createCommandSourceStack().withLevel(level),
                     "summon minecraft:item_display 5012 120 5012 {Tags:[\"drax_fx_test\"],CustomName:\"drax_fx\",item:{id:\"minecraft:amethyst_block\",count:1},item_display:\"fixed\",transformation:{translation:[0f,0f,0f],left_rotation:{angle:0.5f,axis:[0f,1f,0f]},right_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f]}}");
+        });
+        step("magic", () -> {
+            List<String> problems = new java.util.ArrayList<>();
+            // Cada hechizo que no es de sangre lo enseña algún grimorio de escuela.
+            for (MagicState.Spell spell : MagicState.Spell.values()) {
+                if (spell.blood()) continue;
+                boolean taught = false;
+                for (net.minecraft.world.item.Item item : Grimoires.all()) {
+                    if (item instanceof GrimoireItem g && g.teaches().contains(spell)) taught = true;
+                }
+                if (!taught) problems.add("sin grimorio: " + spell.id());
+            }
+            java.util.Set<String> ids = new java.util.HashSet<>();
+            for (SpellCombos.Combo c : SpellCombos.Combo.values()) {
+                if (!ids.add(c.id())) problems.add("combo repetido: " + c.id());
+                if (c.second().toggle()) problems.add("combo con sostenido al final: " + c.id());
+                if (c.kind() == SpellCombos.Kind.ACTIVE && !c.first().toggle()) problems.add("combo activo sin sostenido: " + c.id());
+            }
+            if (SpellCombos.Combo.values().length > 31 || MagicState.Spell.values().length > 31) problems.add("demasiados bits");
+            for (int n = 0; n <= Mastery.MAX_LEVEL; n++) {
+                if (Mastery.level(Mastery.xpFor(n)) != n) problems.add("curva de maestría: " + n);
+            }
+            // Guardado: la maestría y las combinaciones sobreviven al guardar y cargar.
+            MagicState st = MagicState.EMPTY.learn(MagicState.Spell.PROJECTION).withMastery(MagicState.Spell.PROJECTION, 777)
+                    .withCombo(SpellCombos.Combo.OVERLOADED_PROJECTION);
+            var tag = MagicState.CODEC.codec().encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, st).getOrThrow();
+            MagicState back = MagicState.CODEC.codec().parse(net.minecraft.nbt.NbtOps.INSTANCE, tag).getOrThrow();
+            if (back.masteryXp(MagicState.Spell.PROJECTION) != 777 || !back.discovered(SpellCombos.Combo.OVERLOADED_PROJECTION)
+                    || !back.knows(MagicState.Spell.PROJECTION) || back.knows(MagicState.Spell.FLIGHT)) problems.add("guardado");
+            LOG.info("DRAXTEST magic ok={} spells={} combos={} grimoires={} problems={}", problems.isEmpty(),
+                    MagicState.Spell.values().length, SpellCombos.Combo.values().length, Grimoires.all().size(), problems);
         });
         LOG.info("DRAXTEST done");
     }

@@ -14,9 +14,13 @@ import java.util.Map;
  * @param points      puntos de habilidad sin gastar
  * @param xp          poder gastado desde el último punto ganado
  * @param skills      nivel de cada mejora (id de {@link Upgrade})
+ * @param learned     hechizos aprendidos (bits de {@link Spell#bit()}; -1 = mundo anterior a los grimorios: todos)
+ * @param mastery     experiencia de maestría de cada hechizo (id de {@link Spell})
+ * @param combos      combinaciones descubiertas (bits de {@link SpellCombos.Combo#bit()})
  */
-public record MagicState(int spell, int compression, int toggles, int points, int xp, Map<String, Integer> skills, int learned) {
-    public static final MagicState EMPTY = new MagicState(0, 0, 0, 0, 0, Map.of(), 0);
+public record MagicState(int spell, int compression, int toggles, int points, int xp, Map<String, Integer> skills, int learned,
+                         Map<String, Integer> mastery, int combos) {
+    public static final MagicState EMPTY = new MagicState(0, 0, 0, 0, 0, Map.of(), 0, Map.of(), 0);
 
     public static final com.mojang.serialization.MapCodec<MagicState> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
             Codec.INT.optionalFieldOf("spell", 0).forGetter(MagicState::spell),
@@ -25,15 +29,40 @@ public record MagicState(int spell, int compression, int toggles, int points, in
             Codec.INT.optionalFieldOf("points", 0).forGetter(MagicState::points),
             Codec.INT.optionalFieldOf("xp", 0).forGetter(MagicState::xp),
             Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("skills", Map.of()).forGetter(MagicState::skills),
-            Codec.INT.optionalFieldOf("learned", -1).forGetter(MagicState::learned))
+            Codec.INT.optionalFieldOf("learned", -1).forGetter(MagicState::learned),
+            Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("mastery", Map.of()).forGetter(MagicState::mastery),
+            Codec.INT.optionalFieldOf("combos", 0).forGetter(MagicState::combos))
             .apply(i, MagicState::new));
 
     public MagicState learn(Spell selected) {
-        return new MagicState(selected.ordinal(), compression, toggles, points, xp, skills, learned | selected.bit());
+        return new MagicState(selected.ordinal(), compression, toggles, points, xp, skills, learned | selected.bit(), mastery, combos);
     }
 
     public int level(Upgrade upgrade) {
         return skills.getOrDefault(upgrade.id(), 0);
+    }
+
+    public boolean knows(Spell spell) {
+        return (learned & spell.bit()) != 0;
+    }
+
+    /** Experiencia de maestría acumulada en un hechizo. */
+    public int masteryXp(Spell spell) {
+        return mastery.getOrDefault(spell.id(), 0);
+    }
+
+    public MagicState withMastery(Spell spell, int xp) {
+        Map<String, Integer> map = new HashMap<>(mastery);
+        map.put(spell.id(), xp);
+        return new MagicState(this.spell, compression, toggles, points, this.xp, skills, learned, map, combos);
+    }
+
+    public boolean discovered(SpellCombos.Combo combo) {
+        return (combos & combo.bit()) != 0;
+    }
+
+    public MagicState withCombo(SpellCombos.Combo combo) {
+        return new MagicState(spell, compression, toggles, points, xp, skills, learned, mastery, combos | combo.bit());
     }
 
     public boolean on(Spell spell) {
@@ -41,59 +70,102 @@ public record MagicState(int spell, int compression, int toggles, int points, in
     }
 
     public MagicState withSpell(int value) {
-        return new MagicState(value, compression, toggles, points, xp, skills, learned);
+        return new MagicState(value, compression, toggles, points, xp, skills, learned, mastery, combos);
     }
 
     public MagicState withCompression(int value) {
-        return new MagicState(spell, value, toggles, points, xp, skills, learned);
+        return new MagicState(spell, value, toggles, points, xp, skills, learned, mastery, combos);
     }
 
     public MagicState withToggle(Spell spell, boolean active) {
         int t = active ? toggles | spell.bit() : toggles & ~spell.bit();
-        return new MagicState(this.spell, compression, t, points, xp, skills, learned);
+        return new MagicState(this.spell, compression, t, points, xp, skills, learned, mastery, combos);
     }
 
     public MagicState withPoints(int points, int xp) {
-        return new MagicState(spell, compression, toggles, points, xp, skills, learned);
+        return new MagicState(spell, compression, toggles, points, xp, skills, learned, mastery, combos);
     }
 
     public MagicState withSkill(Upgrade upgrade, int level) {
         Map<String, Integer> map = new HashMap<>(skills);
         map.put(upgrade.id(), level);
-        return new MagicState(spell, compression, toggles, points, xp, map, learned);
+        return new MagicState(spell, compression, toggles, points, xp, map, learned, mastery, combos);
     }
+
+    /**
+     * Escuelas de magia. Cada grimorio pertenece a una; la de sangre no sale en grimorios (se
+     * aprende bebiendo la Sangre de Crimson). Para agregar una escuela nueva basta con sumarla
+     * aquí, asignarle hechizos y registrar sus grimorios en {@link Grimoires}.
+     */
+    public enum School {
+        SHADOW("shadow", 0x8A3BFF),
+        SLIME("slime", 0x5ACB4A),
+        MANA("mana", 0x5FE6FF),
+        BLOOD("blood", 0xC0001E);
+
+        private final String id;
+        private final int color;
+
+        School(String id, int color) {
+            this.id = id;
+            this.color = color;
+        }
+
+        public String id() {
+            return id;
+        }
+
+        public int color() {
+            return color;
+        }
+    }
+
+    /** Nivel del hechizo: los básicos salen en grimorios comunes; los avanzados, en raros. */
+    public enum Tier { BASIC, ADVANCED }
 
     /** Hechizos: los de "toggle" se mantienen activos y gastan poder mientras duran. */
     public enum Spell {
-        SHADOW_STEP("shadow_step", 15, false),
-        PROJECTION("projection", 30, false),
-        COUNTER("counter", 10, false),
-        SLIME_PLATFORM("slime_platform", 10, false),
-        MANA_SENSE("mana_sense", 20, false),
-        SLIME_FORGE("slime_forge", 0, false),
-        SUMMON_GARDEN("summon_garden", 25, false),
-        SLIME_ARMOR("slime_armor", 0, true),
-        SHADOW_STEALTH("shadow_stealth", 10, true),
-        CONCEAL("conceal", 0, true),
-        AWAKENING("awakening", 0, true),
-        OVERLOAD("overload", 0, true),
+        SHADOW_STEP("shadow_step", 15, false, School.SHADOW, Tier.BASIC),
+        PROJECTION("projection", 30, false, School.MANA, Tier.BASIC),
+        COUNTER("counter", 10, false, School.SHADOW, Tier.BASIC),
+        SLIME_PLATFORM("slime_platform", 10, false, School.SLIME, Tier.BASIC),
+        MANA_SENSE("mana_sense", 20, false, School.MANA, Tier.BASIC),
+        SLIME_FORGE("slime_forge", 0, false, School.SLIME, Tier.BASIC),
+        SUMMON_GARDEN("summon_garden", 25, false, School.SHADOW, Tier.ADVANCED),
+        SLIME_ARMOR("slime_armor", 0, true, School.SLIME, Tier.BASIC),
+        SHADOW_STEALTH("shadow_stealth", 10, true, School.SHADOW, Tier.BASIC),
+        CONCEAL("conceal", 0, true, School.MANA, Tier.BASIC),
+        AWAKENING("awakening", 0, true, School.MANA, Tier.ADVANCED),
+        OVERLOAD("overload", 0, true, School.MANA, Tier.ADVANCED),
         // Magia de sangre (se aprende bebiendo la Sangre de Crimson).
-        BLOOD_LANCE("blood_lance", 25, false),
-        BAT_FORM("bat_form", 30, false),
-        BLOOD_DRAIN("blood_drain", 10, true),
+        BLOOD_LANCE("blood_lance", 25, false, School.BLOOD, Tier.BASIC),
+        BAT_FORM("bat_form", 30, false, School.BLOOD, Tier.ADVANCED),
+        BLOOD_DRAIN("blood_drain", 10, true, School.BLOOD, Tier.BASIC),
         // Modo Shadow (requiere el traje de slime completo).
-        SHADOW_MODE("shadow_mode", 20, true),
+        SHADOW_MODE("shadow_mode", 20, true, School.SHADOW, Tier.ADVANCED),
         // Vuelo: sostenido, gasta poder mientras está activo (más si vuelas que si flotas).
-        FLIGHT("flight", 20, true);
+        FLIGHT("flight", 20, true, School.SLIME, Tier.ADVANCED);
 
         private final String id;
         private final int cost;
         private final boolean toggle;
+        private final School school;
+        private final Tier tier;
 
-        Spell(String id, int cost, boolean toggle) {
+        Spell(String id, int cost, boolean toggle, School school, Tier tier) {
             this.id = id;
             this.cost = cost;
             this.toggle = toggle;
+            this.school = school;
+            this.tier = tier;
+        }
+
+        public School school() {
+            return school;
+        }
+
+        public Tier tier() {
+            return tier;
         }
 
         public String id() {
@@ -111,7 +183,7 @@ public record MagicState(int spell, int compression, int toggles, int points, in
 
         /** Hechizos de sangre: hace falta conocer la magia de sangre. */
         public boolean blood() {
-            return this == BLOOD_LANCE || this == BAT_FORM || this == BLOOD_DRAIN;
+            return school == School.BLOOD;
         }
 
         public int bit() {

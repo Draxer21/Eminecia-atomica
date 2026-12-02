@@ -46,6 +46,7 @@ public final class MagicClient {
     @SubscribeEvent
     public static void registerPayloads(RegisterClientPayloadHandlersEvent event) {
         event.register(MagicPayloads.Sync.TYPE, (payload, context) -> MagicPayloads.Sync.latest = payload);
+        event.register(MagicPayloads.Knowledge.TYPE, (payload, context) -> MagicPayloads.Knowledge.latest = payload);
     }
 
     @SubscribeEvent
@@ -99,7 +100,10 @@ public final class MagicClient {
         boolean show = player.getMainHandItem().getItem() instanceof SlimeSwordItem || s.compression() > 0 || s.toggles() != 0 || s.xp() > 0 || s.points() > 0;
         if (!show) return;
         int x = cx + 91 + 8;
-        graphics.text(mc.font, Component.literal("✦ ").append(name), x, y - 10, s.on(spell) ? 0xFFB8F5C4 : 0xFFD9B8FF);
+        int mastery = Mastery.level(MagicPayloads.Knowledge.latest.masteryXp(spell));
+        Component shown = Component.literal("✦ ").append(name);
+        if (mastery > 0) shown = shown.copy().append(Component.literal(" ✧" + mastery).withColor(mastery >= Mastery.MAX_LEVEL ? 0xFFD54A : 0xB07CFF));
+        graphics.text(mc.font, shown, x, y - 10, s.on(spell) ? 0xFFB8F5C4 : 0xFFD9B8FF);
         // Compresión: rombos llenos por nivel.
         int max = 3 + s.level(MagicState.Upgrade.COMPRESSION) + s.tolerance();
         // Por encima del límite (sobrecompresión) los rombos salen en rojo.

@@ -110,7 +110,14 @@ public final class Quests {
             kill("juggernaut_pit", "juggernaut", "enemy", 30, 0,
                     r("minecraft:netherite_ingot", 1), r("minecraft:iron_block", 8)),
             kill("juggernaut_cult", "juggernaut", "draxatomic:diablos_cultist", 15, 0,
-                    r("minecraft:emerald", 24)));
+                    r("minecraft:emerald", 24)),
+            // Grimorios
+            bring("gamma_library", "gamma", "minecraft:book", 24, 0,
+                    r("draxatomic:grimoire_mana", 1), r("minecraft:emerald", 8)),
+            kill("alexia_children", "alexia", "draxatomic:cult_child_3", 6, 0,
+                    r("draxatomic:grimoire_shadow", 1), r("draxatomic:grimoire_shadow_rare", 1)),
+            kill("iris_slime", "iris", "draxatomic:slime_golem", 5, 0,
+                    r("draxatomic:grimoire_slime", 1), r("minecraft:emerald", 12)));
 
     public static Quest byId(String id) {
         for (Quest q : ALL) if (q.id().equals(id)) return q;

@@ -77,4 +77,36 @@ public final class MagicPayloads {
             return (toggles & spell.bit()) != 0;
         }
     }
+
+    /**
+     * Servidor → cliente: lo que el jugador sabe. {@code mastery}: experiencia de maestría de cada
+     * hechizo en el orden de {@link MagicState.Spell}, o -1 si no lo conoce.
+     */
+    public record Knowledge(int combos, List<Integer> mastery) implements CustomPacketPayload {
+        public static final CustomPacketPayload.Type<Knowledge> TYPE =
+                new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath(DraxAtomic.MOD_ID, "magic_knowledge"));
+        public static final StreamCodec<ByteBuf, Knowledge> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Knowledge::combos,
+                ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list()), Knowledge::mastery,
+                Knowledge::new);
+
+        public static volatile Knowledge latest = new Knowledge(0, List.of());
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+
+        public boolean knows(MagicState.Spell spell) {
+            return spell.ordinal() >= mastery.size() || mastery.get(spell.ordinal()) >= 0;
+        }
+
+        public int masteryXp(MagicState.Spell spell) {
+            return spell.ordinal() < mastery.size() ? Math.max(0, mastery.get(spell.ordinal())) : 0;
+        }
+
+        public boolean discovered(SpellCombos.Combo combo) {
+            return (combos & combo.bit()) != 0;
+        }
+    }
 }

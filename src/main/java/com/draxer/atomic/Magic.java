@@ -87,12 +87,21 @@ public final class Magic {
         sync(player);
     }
 
+    /** Para Mastery, Grimoires y SpellCombos (mismo guardado y sincronización). */
+    static void setState(ServerPlayer player, MagicState state) {
+        set(player, state);
+    }
+
     public static void sync(ServerPlayer player) {
         MagicState s = state(player);
         List<Integer> levels = new ArrayList<>();
         for (MagicState.Upgrade u : MagicState.Upgrade.values()) levels.add(s.level(u));
         levels.add(player.getData(Vampires.TOLERANCE)); // al final: tolerancia extra (Fragmentos de Aurora)
         PacketDistributor.sendToPlayer(player, new MagicPayloads.Sync(s.spell(), s.compression(), s.toggles(), s.points(), s.xp(), levels));
+        // Lo que sabe: hechizos aprendidos, combinaciones y maestría (para la pantalla K y el HUD).
+        List<Integer> mastery = new ArrayList<>();
+        for (MagicState.Spell spell : MagicState.Spell.values()) mastery.add(knows(player, spell) ? s.masteryXp(spell) : -1);
+        PacketDistributor.sendToPlayer(player, new MagicPayloads.Knowledge(s.combos(), mastery));
     }
 
     // ---------------------------------------------------------------- multiplicadores
@@ -111,6 +120,17 @@ public final class Magic {
         double c = base * (1.0 - efficiency(s.level(MagicState.Upgrade.EFFICIENCY)));
         if (s.on(MagicState.Spell.AWAKENING)) c *= 0.5;
         return (int) Math.ceil(c);
+    }
+
+    /** Costo de un hechizo: el global (Eficiencia, Despertar) y además su maestría. */
+    public static int spellCost(Player player, MagicState.Spell spell) {
+        if (spell.cost() <= 0) return 0;
+        return Math.max(1, (int) Math.ceil(cost(player, spell.cost()) * Mastery.costFactor(player, spell)));
+    }
+
+    /** Potencia de un hechizo: la global y además su maestría. */
+    public static float power(Player player, MagicState.Spell spell) {
+        return power(player) * Mastery.powerFactor(player, spell);
     }
 
     /**
@@ -294,6 +314,8 @@ public final class Magic {
         if (event.getEntity() instanceof ServerPlayer player) {
             HOLDING.remove(player.getUUID());
             stopProjectionVisual(player.getUUID());
+            Mastery.forget(player.getUUID());
+            SpellCombos.forget(player.getUUID());
         }
     }
 
@@ -308,7 +330,7 @@ public final class Magic {
     }
 
     private static Component spellLine(Player player, MagicState.Spell spell) {
-        int cost = cost(player, spell.cost());
+        int cost = spellCost(player, spell);
         return Component.translatable("message.draxatomic.spell_selected",
                 Component.translatable("spell.draxatomic." + spell.id()).withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD), cost);
     }
@@ -358,8 +380,8 @@ public final class Magic {
                     player.sendOverlayMessage(Component.translatable("message.draxatomic.awakening_full").withStyle(ChatFormatting.RED));
                     return;
                 }
-                if (!Mana.spend(player, cost(player, spell.cost()))) {
-                    noPower(player, cost(player, spell.cost()));
+                if (!Mana.spend(player, spellCost(player, spell))) {
+                    noPower(player, spellCost(player, spell));
                     return;
                 }
             }
@@ -372,19 +394,28 @@ public final class Magic {
             if (active && spell == MagicState.Spell.SHADOW_STEALTH) player.removeEffect(MobEffects.INVISIBILITY);
             return;
         }
-        int cost = cost(player, spell.cost());
+        // ¿Combinación? (un sostenido activo + este hechizo, o dos hechizos seguidos).
+        SpellCombos.Combo combo = SpellCombos.find(player, spell);
+        if (combo != null) {
+            int total = spellCost(player, spell) + cost(player, combo.extra());
+            if (!Mana.spend(player, total)) {
+                noPower(player, total);
+                return;
+            }
+            SpellCombos.perform(level, player, combo);
+            SpellCombos.cast(player, spell);
+            return;
+        }
+        int cost = spellCost(player, spell);
         if (spell != MagicState.Spell.SLIME_FORGE && !Mana.spend(player, cost)) {
             noPower(player, cost);
             return;
         }
+        SpellCombos.cast(player, spell);
         switch (spell) {
             case SHADOW_STEP -> shadowStep(level, player);
             case PROJECTION -> projection(level, player);
-            case COUNTER -> {
-                COUNTER.put(player.getUUID(), level.getGameTime() + 14);
-                level.sendParticles(SMALL, player.getX(), player.getY() + 0.5, player.getZ(), 20, 0.5, 0.25, 0.5, 0);
-                level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.SHIELD_BLOCK.value(), SoundSource.PLAYERS, 0.8F, 1.6F);
-            }
+            case COUNTER -> openCounter(level, player, 14, false);
             case SLIME_PLATFORM -> platform(level, player);
             case MANA_SENSE -> sense(level, player);
             case SLIME_FORGE -> forge(level, player);
@@ -396,6 +427,18 @@ public final class Magic {
     }
 
     private static final DustParticleOptions SHADOW_SMOKE = new DustParticleOptions(0x0A0612, 1.8F);
+    /** Contraataques reforzados con la armadura de slime (combinación). */
+    private static final java.util.Set<UUID> SLIME_COUNTER = new java.util.HashSet<>();
+
+    /** Abre la ventana de contraataque; {@code slime}: la versión combinada con la Armadura de slime. */
+    static void openCounter(ServerLevel level, ServerPlayer player, int ticks, boolean slime) {
+        COUNTER.put(player.getUUID(), level.getGameTime() + ticks);
+        if (slime) SLIME_COUNTER.add(player.getUUID());
+        else SLIME_COUNTER.remove(player.getUUID());
+        level.sendParticles(slime ? ModParticles.ENERGY_PETAL.value() : SMALL, player.getX(), player.getY() + 0.5, player.getZ(),
+                slime ? 30 : 20, 0.5, 0.25, 0.5, 0);
+        level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.SHIELD_BLOCK.value(), SoundSource.PLAYERS, 0.8F, slime ? 1.0F : 1.6F);
+    }
 
     /** Entrar en modo Shadow: estallido de sombra y una frase al azar. */
     private static void shadowEnter(ServerLevel level, ServerPlayer player) {
@@ -414,6 +457,11 @@ public final class Magic {
 
     /** Lanza de sangre: atraviesa en línea recta y te cura con parte del daño. */
     private static void bloodLance(ServerLevel level, ServerPlayer player) {
+        bloodLance(level, player, 1.0F, 0.3F);
+    }
+
+    /** {@code mult}: potencia extra; {@code heal}: parte del daño que te cura (Lanza carmesí: más). */
+    static void bloodLance(ServerLevel level, ServerPlayer player, float mult, float heal) {
         Vec3 look = player.getLookAngle();
         Vec3 from = player.getEyePosition().add(0, -0.2, 0);
         Vec3 to = from.add(look.scale(28 * reach(player)));
@@ -425,8 +473,9 @@ public final class Magic {
             level.sendParticles(ModParticles.BLOOD_DROP.value(), true, false, p.x, p.y, p.z, 1, 0.03, 0.03, 0.03, 0);
         }
         Fx3D.lance(level, from.add(look.scale(1.5)), to, "minecraft:red_stained_glass");
-        float damage = 12.0F * power(player);
+        float damage = 12.0F * power(player, MagicState.Spell.BLOOD_LANCE) * mult;
         float healed = 0;
+        int hits = 0;
         Vec3 dir = to.subtract(from);
         for (Entity e : level.getEntities(player, new AABB(from, to).inflate(1.2))) {
             if (!(e instanceof LivingEntity) || SlimeSkills.isFriend(e, player)) continue;
@@ -434,10 +483,11 @@ public final class Magic {
             double t = Math.max(0, Math.min(1, c.subtract(from).dot(dir) / dir.lengthSqr()));
             if (c.distanceTo(from.add(dir.scale(t))) > 0.8 + e.getBbWidth()) continue;
             e.hurtServer(level, level.damageSources().indirectMagic(player, player), damage);
-            healed += damage * 0.3F;
+            healed += damage * heal;
+            if (e instanceof Enemy && hits++ < 4) Mastery.gain(player, MagicState.Spell.BLOOD_LANCE, 5, e);
             level.sendParticles(ModParticles.SHADOW_SMOKE.value(), c.x, c.y, c.z, 12, 0.3, 0.3, 0.3, 0.05);
         }
-        if (healed > 0) player.heal(Math.min(10.0F, healed));
+        if (healed > 0) player.heal(Math.min(heal > 0.3F ? 20.0F : 10.0F, healed));
         level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.EVOKER_CAST_SPELL, SoundSource.PLAYERS, 1.0F, 0.6F);
     }
 
@@ -453,6 +503,7 @@ public final class Magic {
         player.push(push.x, 0.5, push.z);
         player.hurtMarked = true;
         BAT_TRAIL.put(player.getUUID(), 60);
+        if (inCombat(player)) Mastery.gain(player, MagicState.Spell.BAT_FORM, 4, null);
         loseTrail(level, player, 0);
     }
 
@@ -487,7 +538,7 @@ public final class Magic {
      * Con compresión, el paso llega mucho más lejos (×1,6, ×2,2... de distancia) y el daño crece con
      * la distancia recorrida: cuanto más lejos te lanzas, más fuerte cortas.
      */
-    private static void shadowStep(ServerLevel level, ServerPlayer player, float comp) {
+    static void shadowStep(ServerLevel level, ServerPlayer player, float comp) {
         Vec3 look = player.getLookAngle();
         Vec3 from = player.getEyePosition();
         double dist = 10 * reach(player) * comp;
@@ -498,12 +549,16 @@ public final class Magic {
             Vec3 p = from.add(look.scale(d));
             level.sendParticles(DENSE, p.x, p.y - 0.4, p.z, 2, 0.15, 0.3, 0.15, 0);
         }
+        float travelled = (float) from.distanceTo(to);
+        int hits = 0;
         for (Entity e : level.getEntities(player, new AABB(from, to).inflate(1.2))) {
             if (e instanceof LivingEntity && !SlimeSkills.isFriend(e, player)) {
-                float travelled = (float) from.distanceTo(to);
-                e.hurtServer(level, level.damageSources().playerAttack(player), 6.0F * power(player) * comp * (1.0F + travelled / 10.0F));
+                e.hurtServer(level, level.damageSources().playerAttack(player),
+                        6.0F * power(player, MagicState.Spell.SHADOW_STEP) * comp * (1.0F + travelled / 10.0F));
+                if (e instanceof Enemy && hits++ < 4) Mastery.gain(player, MagicState.Spell.SHADOW_STEP, 5, e);
             }
         }
+        Mastery.gain(player, MagicState.Spell.SHADOW_STEP, travelled / 4.0F, null);
         player.teleportTo(to.x, to.y - player.getEyeHeight() + 0.1, to.z);
         player.fallDistance = 0;
         level.playSound(null, to.x, to.y, to.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.8F, 1.8F);
@@ -511,14 +566,14 @@ public final class Magic {
 
     /** Proyección: un rayo de poder condensado que atraviesa todo en línea recta. */
     private static void projection(ServerLevel level, ServerPlayer player) {
-        projection(level, player, consumeCompression(player) * power(player), false);
+        projection(level, player, consumeCompression(player) * power(player, MagicState.Spell.PROJECTION), false);
     }
 
     /**
      * El rayo. {@code channel}: rayo continuo mientras se mantiene la tecla (menos daño por tick,
      * sin el estallido final ni el sonido fuerte en cada pulso).
      */
-    private static void projection(ServerLevel level, ServerPlayer player, float mult, boolean channel) {
+    static void projection(ServerLevel level, ServerPlayer player, float mult, boolean channel) {
         Vec3 look = player.getLookAngle();
         Vec3 from = player.getEyePosition().add(0, -0.2, 0);
         double range = 48 * reach(player);
@@ -533,6 +588,7 @@ public final class Magic {
             projectionVisual(level, player, from, to, mult, channel, hit.getType() != HitResult.Type.MISS);
         }
         AABB box = new AABB(from, to).inflate(width + 1);
+        int hits = 0;
         for (Entity e : level.getEntities(player, box)) {
             if (!(e instanceof LivingEntity) || SlimeSkills.isFriend(e, player)) continue;
             Vec3 c = e.getBoundingBox().getCenter();
@@ -543,6 +599,7 @@ public final class Magic {
             e.hurtServer(level, level.damageSources().indirectMagic(player, player), (channel ? 4.0F : 20.0F) * mult);
             e.push(look.x * (channel ? 0.25 : 0.8), channel ? 0.02 : 0.2, look.z * (channel ? 0.25 : 0.8));
             e.hurtMarked = true;
+            if (e instanceof Enemy && hits++ < 4) Mastery.gain(player, MagicState.Spell.PROJECTION, channel ? 0.5F : 4.0F, e);
         }
         if (channel) {
             if (player.tickCount % 8 == 0) {
@@ -627,17 +684,17 @@ public final class Magic {
         float comp = hold.mult()[0];
         if (spell == MagicState.Spell.PROJECTION) {
             if (t % 2 != 0) return;
-            int cost = Math.max(1, cost(player, spell.cost()) / 8);
+            int cost = Math.max(1, spellCost(player, spell) / 8);
             if (!Mana.spend(player, cost)) {
                 noPower(player, cost);
                 HOLDING.remove(player.getUUID());
                 stopProjectionVisual(player.getUUID());
                 return;
             }
-            projection(level, player, comp * power(player), true);
+            projection(level, player, comp * power(player, MagicState.Spell.PROJECTION), true);
         } else {
             if ((t - HOLD_DELAY) % 8 != 0) return;
-            int cost = cost(player, spell.cost());
+            int cost = spellCost(player, spell);
             if (!Mana.spend(player, cost)) {
                 noPower(player, cost);
                 HOLDING.remove(player.getUUID());
@@ -654,6 +711,8 @@ public final class Magic {
 
     /** Plataforma de slime: un piso de 5×5 bajo los pies que dura 8 segundos. */
     private static void platform(ServerLevel level, ServerPlayer player) {
+        // Entrena si te salva de una caída (no parado en el suelo).
+        if (!player.onGround() && player.fallDistance > 2) Mastery.gain(player, MagicState.Spell.SLIME_PLATFORM, 5, null);
         BlockPos center = player.blockPosition().below();
         long until = level.getGameTime() + 160;
         for (int dx = -2; dx <= 2; dx++) {
@@ -682,6 +741,7 @@ public final class Magic {
             double a = i * Math.PI * 2 / 48;
             level.sendParticles(CYAN, player.getX() + Math.cos(a) * 3, player.getY() + 0.2, player.getZ() + Math.sin(a) * 3, 1, 0, 0, 0, 0);
         }
+        Mastery.gain(player, MagicState.Spell.MANA_SENSE, Math.min(8, found), null);
         player.sendOverlayMessage(Component.translatable("message.draxatomic.sense", found).withStyle(ChatFormatting.AQUA));
         level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.5F, 0.8F);
     }
@@ -702,6 +762,7 @@ public final class Magic {
             level.sendParticles(SMALL, player.getX(), player.getY() + 0.5, player.getZ(), 30, 0.5, 0.25, 0.5, 0);
             level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ANVIL_USE, SoundSource.PLAYERS, 0.6F, 1.5F);
         }
+        Mastery.gain(player, MagicState.Spell.SLIME_FORGE, 3 * repaired, null);
         player.sendOverlayMessage(Component.translatable("message.draxatomic.forge", repaired).withStyle(ChatFormatting.LIGHT_PURPLE));
     }
 
@@ -716,6 +777,7 @@ public final class Magic {
             ally.arrive();
             count++;
         }
+        if (inCombat(player)) Mastery.gain(player, MagicState.Spell.SUMMON_GARDEN, 2 * count, null);
         player.sendOverlayMessage(Component.translatable("message.draxatomic.summon", count).withStyle(ChatFormatting.LIGHT_PURPLE));
     }
 
@@ -826,9 +888,29 @@ public final class Magic {
     }
 
     /** Hechizos sostenidos: cada segundo cobran su costo y aplican su efecto. */
+    /** ¿Está peleando? (golpeó o lo golpearon hace menos de 5 s). */
+    static boolean inCombat(Player player) {
+        return player.tickCount - player.getLastHurtMobTimestamp() < 100 || player.tickCount - player.getLastHurtByMobTimestamp() < 100;
+    }
+
+    private static boolean enemiesNear(ServerLevel level, Player player) {
+        return !level.getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(16), m -> m instanceof Enemy).isEmpty();
+    }
+
+    /** Maestría de los sostenidos: solo entrenan cuando sirven de algo. */
+    private static void togglesMastery(ServerLevel level, ServerPlayer player, MagicState s) {
+        boolean combat = inCombat(player);
+        if (s.on(MagicState.Spell.SHADOW_STEALTH) && enemiesNear(level, player)) Mastery.gain(player, MagicState.Spell.SHADOW_STEALTH, 1, null);
+        if (s.on(MagicState.Spell.CONCEAL) && player.tickCount % 40 == 0 && enemiesNear(level, player)) Mastery.gain(player, MagicState.Spell.CONCEAL, 1, null);
+        if (s.on(MagicState.Spell.SHADOW_MODE) && combat) Mastery.gain(player, MagicState.Spell.SHADOW_MODE, 1, null);
+        if (s.on(MagicState.Spell.AWAKENING) && combat) Mastery.gain(player, MagicState.Spell.AWAKENING, 2, null);
+        if (s.on(MagicState.Spell.BLOOD_DRAIN) && combat) Mastery.gain(player, MagicState.Spell.BLOOD_DRAIN, 1, null);
+    }
+
     private static void togglesTick(ServerLevel level, ServerPlayer player) {
         MagicState s = state(player);
         if (s.toggles() == 0) return;
+        togglesMastery(level, player, s);
         if (s.on(MagicState.Spell.SHADOW_STEALTH)) {
             if (!Mana.drain(player, 3)) {
                 off(player, MagicState.Spell.SHADOW_STEALTH);
@@ -927,6 +1009,7 @@ public final class Magic {
                     int pay = (int) debt;
                     FLIGHT_DEBT.put(player.getUUID(), debt - pay);
                     if (pay > 0 && !Mana.drain(player, pay)) off(player, MagicState.Spell.FLIGHT);
+                    else if (moving && player.tickCount % 40 == 0) Mastery.gain(player, MagicState.Spell.FLIGHT, 1, null);
                 }
                 if (player.tickCount % 3 == 0) {
                     level.sendParticles(SMALL, player.getX(), player.getY() - 0.1, player.getZ(), 3, 0.3, 0.05, 0.3, 0.01);
@@ -964,9 +1047,12 @@ public final class Magic {
         if (until != null && level.getGameTime() <= until && event.getSource().getDirectEntity() instanceof LivingEntity attacker
                 && attacker != player) {
             COUNTER.remove(player.getUUID());
+            boolean slime = SLIME_COUNTER.remove(player.getUUID());
             event.setCanceled(true);
-            float mult = consumeCompression(player) * power(player);
+            float mult = consumeCompression(player) * power(player, MagicState.Spell.COUNTER) * (slime ? 1.5F : 1.0F);
             attacker.hurtServer(level, level.damageSources().playerAttack(player), event.getAmount() * 2.0F * mult + 6.0F);
+            Mastery.gain(player, MagicState.Spell.COUNTER, 12, attacker);
+            if (slime) SpellCombos.slimeBurst(level, player, event.getAmount() * mult);
             Vec3 push = attacker.position().subtract(player.position()).normalize().scale(1.2);
             attacker.push(push.x, 0.3, push.z);
             attacker.hurtMarked = true;
@@ -977,10 +1063,11 @@ public final class Magic {
         // Armadura de slime: el poder absorbe el daño (4 de poder por punto de daño).
         if (state(player).on(MagicState.Spell.SLIME_ARMOR)) {
             float amount = event.getAmount();
-            int need = (int) Math.ceil(amount * 4);
+            int need = (int) Math.ceil(amount * 4 * Mastery.costFactor(player, MagicState.Spell.SLIME_ARMOR));
             int have = Mana.get(player);
             if (have >= need) {
                 Mana.drain(player, need);
+                Mastery.gain(player, MagicState.Spell.SLIME_ARMOR, amount * 1.5F, null);
                 event.setCanceled(true);
                 level.sendParticles(SMALL, player.getX(), player.getY() + 0.5, player.getZ(), 12, 0.4, 0.25, 0.4, 0);
                 level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.SLIME_BLOCK_HIT, SoundSource.PLAYERS, 0.8F, 0.9F);

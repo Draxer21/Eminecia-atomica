@@ -1,6 +1,6 @@
 # Drax Atomic
 
-Mod de NeoForge para Minecraft 26.2 (versión del mod 0.27.1).
+Mod de NeoForge para Minecraft 26.2 (versión del mod 0.28.0).
 
 ## Poder mágico
 
@@ -160,10 +160,20 @@ Las integrantes de la Shadow Garden ahora usan los nombres de las Siete Sombras:
 - Recetas nuevas: 4 esquirlas de quimera + amatista → cristal mágico; 3 colmillos + vial de sangre + oro → cáliz carmesí; 2 esencias de sombra + insignia + perla de ender → Sello de Diablos.
 - Opciones: `[monsters]` `enabled`, `chance`, `wraithChance`; `[cities]` `cultBaseSpacing`.
 
+## Grimorios, maestría y combinaciones
+
+- **Se empieza sin hechizos.** Al entrar por primera vez recibes un grimorio común de una escuela al azar. Los mundos anteriores conservan todo lo aprendido. La pantalla K muestra bloqueados (⊘) los hechizos que aún no conoces y qué grimorio los enseña.
+- **Escuelas:** sombra (Paso sombra, Contraataque, Sigilo; avanzados: Convocatoria, Modo Shadow), slime (Plataforma, Forja, Armadura; avanzado: Vuelo) y maná (Proyección, Detección, Ocultamiento; avanzados: Despertar, Sobrecarga). La magia de sangre se sigue aprendiendo con la Sangre de Crimson.
+- **Grimorios:** comunes (hechizos básicos de su escuela), antiguos (avanzados) y el **Grimorio prohibido** (revela una combinación). Un grimorio que ya no tiene nada que enseñarte se convierte en maestría. Salen de los Niños del Culto (sombra), Poseídos, cultistas y espectros (maná), gólems de limo (slime), jefes (antiguos), la Quimera Alfa y el Caballero del Vacío (prohibido), la tienda Mitsugoshi (nivel 4) y misiones de Gamma, Alexia e Iris. El "Grimorio por descifrar" sigue saliendo de bibliotecas, mazmorras y al encantar libros.
+- **Maestría por hechizo** (10 niveles): cada nivel −2 % de costo y +3 % de potencia; los niveles 5 y 10 son hitos (−30 % y +45 % en total al 10). Se entrena solo con usos útiles (golpear enemigos, recorrer distancia, absorber daño, salvarte de una caída...), con un tope por minuto y menos experiencia si golpeas una y otra vez al mismo objetivo.
+- **Combinaciones** (se descubren solas con maestría 3 en ambos hechizos, o con un Grimorio prohibido): Sobrecarga + Proyección = **Haz sobrecargado**; Despertar + Paso sombra = **Paso relámpago**; Sigilo + Paso sombra = **Asesinato desde las sombras**; Armadura de slime + Contraataque = **Contraataque de slime**; Modo Shadow + Proyección = **Proyección de sombra** (cinco haces); Drenaje + Lanza de sangre = **Lanza carmesí**; Detección y luego Paso sombra = **Cacería**. Las que llevan un sostenido se hacen con él activo; Cacería, encadenando los dos hechizos en menos de 3 s.
+- Opciones: `masteryMultiplier`, `masteryPerMinute`, `starterGrimoire`, `grimoireDropMultiplier`.
+
 ## Comandos de prueba (modo creativo)
 
 - `/draxatomic test atomic` · `/draxatomic test allrange` · `/draxatomic test recovery`: lanza el ataque al instante, sin carga ni costo.
 - `/draxatomic test garden`: invoca a las siete integrantes frente a ti.
+- `/draxatomic test magic`: aprende todos los hechizos (menos sangre), maestría 3 en todos y un grimorio de cada tipo.
 - `/draxatomic test monsters`: todos los monstruos nuevos en fila (quietos); `monsters_live` los deja atacar.
 - `/draxatomic mana`: llena tu poder mágico.
 
@@ -183,6 +193,7 @@ Los textos (incluida la frase) están en `assets/draxatomic/lang/*.json`.
 ## Historial
 
 - 0.11.0: domo de barrera al cargar los Atomic (marca el área exacta); carga más corta (1,5 s) y más alcance (Atomic 48, hasta 160 con mejoras y compresión); tallado del cráter más rápido.
+- 0.28.0: grimorios por escuela y rareza (comunes, antiguos y prohibido), se empieza sin hechizos con un grimorio de inicio, maestría individual de cada hechizo (10 niveles) y 7 combinaciones de hechizos; la pantalla K muestra lo aprendido, la maestría y las combinaciones.
 - 0.27.1: texturas de los enemigos rehechas a 64x64 con sombreado: Niños del Culto con máscara y capa según el rango, Poseído con grietas que brillan, bandido, luchador, sabuesos, quimeras con costuras, murciélagos, gólem de limo, bestia de sombra y espectro (`tools/painter.py`).
 - 0.27.0: monstruos nuevos: Niños del Culto, Poseídos, bandidos, luchadores del foso, sabuesos y murciélagos de sangre, gólems de limo, bestias de sombra, espectros de maná, la Base del Culto con la Quimera Alfa y el Caballero del Vacío; materiales, recetas y logros nuevos.
 - 0.26.1: fragmentos 3D del Atomic y cristales de la sobrecompresión más grandes (se veían muy chicos de lejos).

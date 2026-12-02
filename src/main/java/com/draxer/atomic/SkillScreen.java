@@ -54,10 +54,11 @@ public final class SkillScreen extends Screen {
             }
         }
         MagicState.Spell[] spells = MagicState.Spell.values();
+        MagicPayloads.Knowledge k = MagicPayloads.Knowledge.latest;
         for (int i = 0; i < spells.length; i++) {
             int y = TOP + i * 13;
             if (mx >= right() && mx < right() + W && my >= y && my < y + 11) {
-                ClientPacketDistributor.sendToServer(new MagicPayloads.Action(MagicPayloads.SELECT, i));
+                if (k.knows(spells[i])) ClientPacketDistributor.sendToServer(new MagicPayloads.Action(MagicPayloads.SELECT, i));
                 return true;
             }
         }
@@ -102,25 +103,72 @@ public final class SkillScreen extends Screen {
             graphics.text(this.font, costLine, x + W - 4 - this.font.width(costLine), y + 10, afford ? 0xFFFFD54A : 0xFF8A8098);
             if (hover) tip.add(Component.translatable("upgrade.draxatomic." + u.id() + ".desc"));
         }
-        // Hechizos
+        // Hechizos: los aprendidos con su maestría; los demás, bloqueados.
+        MagicPayloads.Knowledge k = MagicPayloads.Knowledge.latest;
         graphics.text(this.font, Component.translatable("gui.draxatomic.skills.spells"), right(), TOP - 12, 0xFFD9B8FF);
         MagicState.Spell[] spells = MagicState.Spell.values();
         for (int i = 0; i < spells.length; i++) {
             MagicState.Spell sp = spells[i];
             int y = TOP + i * 13;
-            boolean selected = s.spell() == i;
+            boolean known = k.knows(sp);
+            boolean selected = s.spell() == i && known;
             boolean hover = mouseX >= right() && mouseX < right() + W && mouseY >= y && mouseY < y + 11;
             if (selected || hover) graphics.fill(right() - 2, y - 1, right() + W, y + 11, selected ? 0x806A2BCF : 0x40FFFFFF);
+            graphics.fill(right() - 6, y + 3, right() - 3, y + 6, 0xFF000000 | sp.school().color());
+            if (!known) {
+                graphics.text(this.font, Component.literal("⊘ ").append(Component.translatable("spell.draxatomic." + sp.id())), right(), y + 1, 0xFF5A5068);
+                if (hover) {
+                    tip.add(Component.translatable("spell.draxatomic." + sp.id()));
+                    tip.add(sp.blood() ? Component.translatable("gui.draxatomic.skills.learn_blood")
+                            : Component.translatable(sp.tier() == MagicState.Tier.BASIC ? "gui.draxatomic.skills.learn_common" : "gui.draxatomic.skills.learn_rare",
+                            Component.translatable("school.draxatomic." + sp.school().id())));
+                }
+                continue;
+            }
             Component label = Component.literal(sp.toggle() ? "◈ " : "✦ ").append(Component.translatable("spell.draxatomic." + sp.id()));
             graphics.text(this.font, label, right(), y + 1, s.on(sp) ? 0xFFB8F5C4 : 0xFFE8E0F0);
-            if (hover) tip.add(Component.translatable("spell.draxatomic." + sp.id() + ".desc"));
+            int xp = k.masteryXp(sp);
+            int lvl = Mastery.level(xp);
+            Component lv = Component.translatable("gui.draxatomic.skills.mastery_short", lvl);
+            graphics.text(this.font, lv, right() + W - 4 - this.font.width(lv), y + 1, lvl >= Mastery.MAX_LEVEL ? 0xFFFFD54A : 0xFFB07CFF);
+            // Barra de progreso al siguiente nivel.
+            float progress = lvl >= Mastery.MAX_LEVEL ? 1.0F
+                    : (xp - Mastery.xpFor(lvl)) / (float) (Mastery.xpFor(lvl + 1) - Mastery.xpFor(lvl));
+            graphics.fill(right(), y + 10, right() + W - 4, y + 11, 0x30FFFFFF);
+            graphics.fill(right(), y + 10, right() + (int) ((W - 4) * progress), y + 11, 0xC08A3BFF);
+            if (hover) {
+                tip.add(Component.translatable("spell.draxatomic." + sp.id() + ".desc"));
+                tip.add(Component.translatable("gui.draxatomic.skills.mastery", lvl, Mastery.MAX_LEVEL,
+                        xp, Mastery.xpFor(Math.min(Mastery.MAX_LEVEL, lvl + 1)),
+                        Math.round((1 - Mastery.costFactor(lvl)) * 100), Math.round((Mastery.powerFactor(lvl) - 1) * 100)));
+            }
+        }
+        // Combinaciones: al pasar el mouse, la lista.
+        int found = 0;
+        for (SpellCombos.Combo c : SpellCombos.Combo.values()) if (k.discovered(c)) found++;
+        Component combosLabel = Component.translatable("gui.draxatomic.skills.combos", found, SpellCombos.Combo.values().length);
+        int cx = right() + W - this.font.width(combosLabel);
+        graphics.text(this.font, combosLabel, cx, TOP - 12, 0xFFFFD54A);
+        if (mouseX >= cx && mouseX < right() + W && mouseY >= TOP - 13 && mouseY < TOP - 2) {
+            tip.add(Component.translatable("gui.draxatomic.skills.combos_title", Mastery.COMBO_LEVEL));
+            for (SpellCombos.Combo c : SpellCombos.Combo.values()) {
+                Component recipe = Component.translatable(c.kind() == SpellCombos.Kind.ACTIVE ? "gui.draxatomic.skills.combo_active" : "gui.draxatomic.skills.combo_chain",
+                        Component.translatable("spell.draxatomic." + c.first().id()),
+                        k.discovered(c) ? Component.translatable("spell.draxatomic." + c.second().id()) : Component.literal("?"));
+                tip.add(k.discovered(c)
+                        ? Component.literal("★ ").append(Component.translatable("combo.draxatomic." + c.id())).append(Component.literal(" — ")).append(recipe)
+                        : Component.literal("☆ ??? — ").append(recipe));
+            }
         }
         graphics.centeredText(this.font, Component.translatable("gui.draxatomic.skills.keys"), this.width / 2, this.height - 14, 0xFF8A8098);
         if (!tip.isEmpty()) {
-            int x = Math.min(mouseX + 10, this.width - 230);
-            int y = Math.min(mouseY + 10, this.height - 20);
-            graphics.fill(x - 3, y - 3, x + 225, y + 12, 0xF0080A0C);
-            graphics.text(this.font, tip.get(0), x, y, 0xFFD0D6DC);
+            int w = 0;
+            for (Component line : tip) w = Math.max(w, this.font.width(line));
+            int h = tip.size() * 11;
+            int x = Math.max(4, Math.min(mouseX + 10, this.width - w - 8));
+            int y = Math.max(4, Math.min(mouseY + 10, this.height - h - 6));
+            graphics.fill(x - 3, y - 3, x + w + 3, y + h, 0xF0080A0C);
+            for (int i = 0; i < tip.size(); i++) graphics.text(this.font, tip.get(i), x, y + i * 11, i == 0 ? 0xFFE8E0F0 : 0xFFB8AEC8);
         }
     }
 }

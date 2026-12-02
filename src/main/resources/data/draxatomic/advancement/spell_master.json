@@ -1,0 +1,23 @@
+{
+  "parent": "draxatomic:first_combo",
+  "display": {
+    "icon": {
+      "id": "draxatomic:magic_crystal"
+    },
+    "title": {
+      "translate": "advancement.draxatomic.spell_master"
+    },
+    "description": {
+      "translate": "advancement.draxatomic.spell_master.desc"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

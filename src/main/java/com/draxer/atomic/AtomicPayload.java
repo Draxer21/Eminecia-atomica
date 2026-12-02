@@ -42,7 +42,8 @@ public record AtomicPayload(double x, double y, double z, int radius, int color,
                     .playToClient(ZonePayload.TYPE, ZonePayload.STREAM_CODEC)
                     .playToServer(DoubleJumpPayload.TYPE, DoubleJumpPayload.STREAM_CODEC, DoubleJumpPayload::handle)
                     .playToServer(MagicPayloads.Action.TYPE, MagicPayloads.Action.STREAM_CODEC, MagicPayloads.Action::handle)
-                    .playToClient(MagicPayloads.Sync.TYPE, MagicPayloads.Sync.STREAM_CODEC);
+                    .playToClient(MagicPayloads.Sync.TYPE, MagicPayloads.Sync.STREAM_CODEC)
+                    .playToClient(MagicPayloads.Knowledge.TYPE, MagicPayloads.Knowledge.STREAM_CODEC);
         }
     }
 }

@@ -152,6 +152,20 @@ public final class DraxCommands {
                             if (player == null) return 0;
                             return summonVampires((ServerLevel) player.level(), player);
                         }))
+                        .then(Commands.literal("magic").executes(context -> {
+                            // Aprende todo (menos sangre), maestría 3 en todo y un grimorio de cada tipo.
+                            ServerPlayer player = creative(context.getSource());
+                            if (player == null) return 0;
+                            MagicState st = Magic.state(player);
+                            for (MagicState.Spell spell : MagicState.Spell.values()) {
+                                if (spell.blood()) continue;
+                                st = st.learn(spell);
+                                if (st.masteryXp(spell) < Mastery.xpFor(Mastery.COMBO_LEVEL)) st = st.withMastery(spell, Mastery.xpFor(Mastery.COMBO_LEVEL));
+                            }
+                            Magic.setState(player, st.withSpell(MagicState.Spell.PROJECTION.ordinal()));
+                            for (net.minecraft.world.item.Item item : Grimoires.all()) player.getInventory().add(new net.minecraft.world.item.ItemStack(item));
+                            return 1;
+                        }))
                         .then(Commands.literal("monsters").executes(context -> {
                             // Todos los monstruos nuevos en dos filas frente al jugador (quietos).
                             ServerPlayer player = creative(context.getSource());
