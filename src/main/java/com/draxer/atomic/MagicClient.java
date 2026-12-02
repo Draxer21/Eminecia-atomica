@@ -101,9 +101,9 @@ public final class MagicClient {
         if (!show) return;
         int x = cx + 91 + 8;
         int mastery = Mastery.level(MagicPayloads.Knowledge.latest.masteryXp(spell));
-        Component shown = Component.literal("✦ ").append(name);
-        if (mastery > 0) shown = shown.copy().append(Component.literal(" ✧" + mastery).withColor(mastery >= Mastery.MAX_LEVEL ? 0xFFD54A : 0xB07CFF));
-        graphics.text(mc.font, shown, x, y - 10, s.on(spell) ? 0xFFB8F5C4 : 0xFFD9B8FF);
+        Component spellLabel = Component.literal("✦ ").append(name);
+        if (mastery > 0) spellLabel = spellLabel.copy().append(Component.literal(" ✧" + mastery).withColor(mastery >= Mastery.MAX_LEVEL ? 0xFFD54A : 0xB07CFF));
+        graphics.text(mc.font, spellLabel, x, y - 10, s.on(spell) ? 0xFFB8F5C4 : 0xFFD9B8FF);
         // Compresión: rombos llenos por nivel.
         int max = 3 + s.level(MagicState.Upgrade.COMPRESSION) + s.tolerance();
         // Por encima del límite (sobrecompresión) los rombos salen en rojo.
