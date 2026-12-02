@@ -54,7 +54,7 @@ public final class SkillScreen extends Screen {
             }
         }
         if (mx >= left() && mx < left() + this.font.width(Component.translatable("gui.draxatomic.skills.weave")) && my >= TOP - 13 && my < TOP - 2) {
-            this.minecraft.setScreen(new WeaveScreen(this));
+            net.minecraft.client.Minecraft.getInstance().gui.setScreen(new WeaveScreen(this));
             return true;
         }
         MagicState.Spell[] spells = MagicState.Spell.values();

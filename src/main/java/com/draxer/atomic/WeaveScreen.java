@@ -40,7 +40,7 @@ public final class WeaveScreen extends Screen {
 
     @Override
     public void onClose() {
-        this.minecraft.setScreen(parent);
+        net.minecraft.client.Minecraft.getInstance().gui.setScreen(parent);
     }
 
     private int colA() {
