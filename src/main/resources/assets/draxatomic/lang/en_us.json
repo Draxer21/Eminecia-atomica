@@ -584,5 +584,14 @@
   "reaction.draxatomic.rot": "Rot",
   "reaction.draxatomic.rot.desc": "Poison + wither: both stronger and longer.",
   "reaction.draxatomic.meteor": "Meteor",
-  "reaction.draxatomic.meteor.desc": "Gravity + earth: a meteor crushes the area."
+  "reaction.draxatomic.meteor.desc": "Gravity + earth: a meteor crushes the area.",
+  "element.draxatomic.aether": "Aether",
+  "element.draxatomic.aether.desc": "Energy in its purest state: ignores the other elements' resistances, dispels the enemy's buffs and gives you power back. Mana wraiths feed on it; the Void Knight can't withstand it.",
+  "item.draxatomic.grimoire_aether_element": "Aether Grimoire",
+  "reaction.draxatomic.annihilation": "Annihilation",
+  "reaction.draxatomic.annihilation.desc": "Aether + void: pure energy and nothingness cancel out in a huge explosion.",
+  "reaction.draxatomic.radiance": "Radiance",
+  "reaction.draxatomic.radiance.desc": "Aether + light: heals you and your allies and burns vampires and undead.",
+  "reaction.draxatomic.plasma": "Plasma",
+  "reaction.draxatomic.plasma.desc": "Aether + lightning: plasma that burns and reaches everything nearby."
 }

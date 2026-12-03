@@ -194,12 +194,13 @@ public final class Grimoires {
         else if (t.equals("minecraft:wither")) { el = Element.WITHER; chance = 1.0F; }
         else if (t.equals("minecraft:enderman")) { el = Element.VOID; chance = 0.03F; }
         else if (t.equals("minecraft:shulker")) { el = Element.GRAVITY; chance = 0.08F; }
+        else if (t.equals("minecraft:ender_dragon")) { el = Element.AETHER; chance = 1.0F; }
         else if (t.equals("minecraft:evoker")) { chance = 0.25F; }
         else if (dead instanceof BeastEntity b) {
             switch (b.beast()) {
                 case SHADOW_BEAST -> { el = Element.SHADOW; chance = 0.08F; }
                 case SLIME_GOLEM -> { el = Element.SLIME; chance = 0.05F; }
-                case MANA_WRAITH -> { el = Element.VOID; chance = 0.08F; }
+                case MANA_WRAITH -> { el = Element.AETHER; chance = 0.10F; }
                 case CHIMERA_ALPHA -> chance = 1.0F;
                 default -> {}
             }

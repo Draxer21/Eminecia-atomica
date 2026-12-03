@@ -517,6 +517,10 @@ public final class SpellWeaver {
                     case POISON -> player.addEffect(new MobEffectInstance(MobEffects.POISON, 120, 1));
                     case WITHER -> player.addEffect(new MobEffectInstance(MobEffects.WITHER, 100, 1));
                     case GRAVITY, EARTH -> player.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 120, 3));
+                    case AETHER -> {
+                        Mana.steal(player, Mana.get(player) / 2);
+                        Mana.sync(player);
+                    }
                     case WIND -> player.push(0, 1.2, 0);
                     default -> player.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 160, 0));
                 }

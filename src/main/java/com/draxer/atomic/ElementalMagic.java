@@ -51,7 +51,13 @@ public final class ElementalMagic {
         /** Veneno + wither: putrefacción, ambos más fuertes y largos. */
         ROT("rot", Element.POISON, Element.WITHER),
         /** Gravedad + tierra: un meteoro aplasta la zona. */
-        METEOR("meteor", Element.GRAVITY, Element.EARTH);
+        METEOR("meteor", Element.GRAVITY, Element.EARTH),
+        /** Éter + vacío: energía pura contra la nada; se aniquilan en una explosión enorme. */
+        ANNIHILATION("annihilation", Element.AETHER, Element.VOID),
+        /** Éter + luz: resplandor que te cura a ti y a tus aliados y quema a los no-muertos. */
+        RADIANCE("radiance", Element.AETHER, Element.LIGHT),
+        /** Éter + rayo: plasma que quema y salta a todo lo cercano. */
+        PLASMA("plasma", Element.AETHER, Element.LIGHTNING);
 
         private final String id;
         private final Element a;
@@ -112,13 +118,22 @@ public final class ElementalMagic {
             case WITHER -> undead ? 0.0F : 1.0F;
             case VOID -> e instanceof BeastEntity b && b.beast() == BeastEntity.Beast.MANA_WRAITH ? 2.0F
                     : e instanceof RoundsKnightEntity k && k.rank() == RoundsKnightEntity.Rank.VOID ? 0.25F : 1.0F;
+            // Los espectros se alimentan de magia pura; el vacío no la soporta.
+            case AETHER -> e instanceof BeastEntity b && b.beast() == BeastEntity.Beast.MANA_WRAITH ? 0.0F
+                    : e instanceof RoundsKnightEntity k && k.rank() == RoundsKnightEntity.Rank.VOID ? 1.75F : 1.1F;
         };
     }
 
     /** El multiplicador de todos los elementos del tejido juntos. */
     public static float factor(LivingEntity e, Set<Element> elements) {
         float f = 1.0F;
-        for (Element el : elements) f *= factor(e, el);
+        boolean pure = elements.contains(Element.AETHER);
+        for (Element el : elements) {
+            float k = factor(e, el);
+            // El éter ignora las resistencias de los demás elementos (pero no la suya propia).
+            if (pure && el != Element.AETHER && k < 1.0F) k = 1.0F;
+            f *= k;
+        }
         return Math.max(0.0F, Math.min(3.0F, f));
     }
 
@@ -156,6 +171,15 @@ public final class ElementalMagic {
                     if (!e.onGround()) e.push(0, -1.2, 0);
                     e.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, t / 3, 3));
                     e.hurtMarked = true;
+                }
+                case AETHER -> {
+                    // Disipa los efectos buenos del enemigo y devuelve parte del poder.
+                    for (var effect : List.copyOf(e.getActiveEffects())) {
+                        if (effect.getEffect().value().isBeneficial()) e.removeEffect(effect.getEffect());
+                    }
+                    Mana.restore(player, Math.max(1, Math.min(6, Math.round(damage * 0.1F))));
+                    Mana.sync(player);
+                    level.sendParticles(ModParticles.LIGHT_SHARD.value(), e.getX(), e.getY() + 1, e.getZ(), 10, 0.3, 0.5, 0.3, 0.05);
                 }
             }
         }
@@ -238,6 +262,33 @@ public final class ElementalMagic {
                         e.hurtMarked = true;
                     });
                 }
+                case ANNIHILATION -> {
+                    Fx3D.shards(level, at.add(0, 1, 0), 14, 4.0, 24);
+                    Fx3D.ring(level, at.add(0, 0.5, 0), 6.0, 20, 18);
+                    level.sendParticles(ModParticles.SHOCKWAVE.value(), true, true, at.x, at.y + 1, at.z, 3, 1.0, 0.5, 1.0, 0);
+                    level.sendParticles(ModParticles.LIGHT_SHARD.value(), true, false, at.x, at.y + 1, at.z, 80, 2.5, 1.5, 2.5, 0.3);
+                    level.sendParticles(ParticleTypes.REVERSE_PORTAL, at.x, at.y + 1, at.z, 80, 2.5, 1.5, 2.5, 0.3);
+                    level.playSound(null, at.x, at.y, at.z, SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 2.0F, 0.6F);
+                    area(level, player, at, 5.5, e -> hurt(level, player, e, damage * 0.9F));
+                }
+                case RADIANCE -> {
+                    level.sendParticles(ParticleTypes.END_ROD, at.x, at.y + 1, at.z, 60, 3.0, 1.2, 3.0, 0.05);
+                    level.playSound(null, at.x, at.y, at.z, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.2F, 1.6F);
+                    player.heal(4.0F);
+                    for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(at, at).inflate(6), LivingEntity::isAlive)) {
+                        if (e == player || SlimeSkills.isFriend(e, player)) e.heal(4.0F);
+                        else if (BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(e.getType()).is(EntityTypeTags.UNDEAD) || vampiric(e)) hurt(level, player, e, damage * 0.6F);
+                    }
+                }
+                case PLASMA -> {
+                    level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y + 1, at.z, 60, 2.0, 1.0, 2.0, 0.3);
+                    level.sendParticles(ModParticles.LIGHT_SHARD.value(), at.x, at.y + 1, at.z, 30, 2.0, 1.0, 2.0, 0.1);
+                    level.playSound(null, at.x, at.y, at.z, SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.PLAYERS, 1.4F, 1.2F);
+                    area(level, player, at, 5.0, e -> {
+                        hurt(level, player, e, damage * 0.5F);
+                        e.igniteForSeconds(3.0F);
+                    });
+                }
                 default -> {}
             }
         }
@@ -271,6 +322,7 @@ public final class ElementalMagic {
             case WITHER -> ParticleTypes.LARGE_SMOKE;
             case VOID -> ParticleTypes.REVERSE_PORTAL;
             case GRAVITY -> new DustParticleOptions(0xC050C0, 1.2F);
+            case AETHER -> ModParticles.LIGHT_SHARD.value();
         };
     }
 }

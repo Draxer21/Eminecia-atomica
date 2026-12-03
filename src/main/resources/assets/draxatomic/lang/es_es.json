@@ -584,5 +584,14 @@
   "reaction.draxatomic.rot": "Putrefacción",
   "reaction.draxatomic.rot.desc": "Veneno + wither: ambos más fuertes y largos.",
   "reaction.draxatomic.meteor": "Meteoro",
-  "reaction.draxatomic.meteor.desc": "Gravedad + tierra: un meteoro aplasta la zona."
+  "reaction.draxatomic.meteor.desc": "Gravedad + tierra: un meteoro aplasta la zona.",
+  "element.draxatomic.aether": "Éter",
+  "element.draxatomic.aether.desc": "Energía en estado puro: ignora las resistencias de los otros elementos, disipa los efectos buenos del enemigo y te devuelve poder. Los espectros de maná se la comen; el Caballero del Vacío no la soporta.",
+  "item.draxatomic.grimoire_aether_element": "Grimorio del éter",
+  "reaction.draxatomic.annihilation": "Aniquilación",
+  "reaction.draxatomic.annihilation.desc": "Éter + vacío: la energía pura y la nada se anulan en una explosión enorme.",
+  "reaction.draxatomic.radiance": "Resplandor",
+  "reaction.draxatomic.radiance.desc": "Éter + luz: te cura a ti y a tus aliados y quema a vampiros y no-muertos.",
+  "reaction.draxatomic.plasma": "Plasma",
+  "reaction.draxatomic.plasma.desc": "Éter + rayo: plasma que quema y alcanza a todo lo cercano."
 }

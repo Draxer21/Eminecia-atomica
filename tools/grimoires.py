@@ -70,9 +70,10 @@ GLYPHS = {
     'wither': ['10101', '01110', '10101', '01110', '00100'],
     'void': ['11111', '10001', '10101', '10001', '11111'],
     'gravity': ['00100', '00100', '10101', '01110', '00100'],
+    'aether': ['01010', '10101', '01110', '10101', '01010'],
 }
 ELEMENTS = {'fire': '#FF6A1A', 'water': '#2A7AFF', 'earth': '#8A5A2A', 'wind': '#C8F0E8', 'lightning': '#FFE040', 'shadow': '#6A3AA0',
-            'light': '#FFF4C0', 'slime': '#5ACB4A', 'poison': '#7ACB2A', 'wither': '#5A5A5A', 'void': '#8A3BFF', 'gravity': '#C050C0'}
+            'light': '#FFF4C0', 'slime': '#5ACB4A', 'poison': '#7ACB2A', 'wither': '#5A5A5A', 'void': '#8A3BFF', 'gravity': '#C050C0', 'aether': '#9FF8FF'}
 
 
 def element_book(element, color):

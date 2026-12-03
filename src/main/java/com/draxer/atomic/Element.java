@@ -4,7 +4,7 @@ import net.minecraft.util.RandomSource;
 
 /**
  * Naturalezas elementales de la magia: los 5 clásicos (fuego, agua, tierra, viento y rayo) y sombra,
- * luz, slime, veneno, wither, vacío y gravedad. Se usan como piezas del Telar de hechizos.
+ * luz, slime, veneno, wither, vacío, gravedad y éter (energía pura). Se usan como piezas del Telar de hechizos.
  * Cada jugador nace con una afinidad (más fuerte en ese elemento); el resto se aprende con grimorios.
  */
 public enum Element {
@@ -19,7 +19,9 @@ public enum Element {
     POISON("poison", 0x7ACB2A, "minecraft:green_stained_glass", 2),
     WITHER("wither", 0x5A5A5A, "minecraft:gray_stained_glass", 1),
     VOID("void", 0x8A3BFF, "minecraft:purple_stained_glass", 1),
-    GRAVITY("gravity", 0xC050C0, "minecraft:magenta_stained_glass", 1);
+    GRAVITY("gravity", 0xC050C0, "minecraft:magenta_stained_glass", 1),
+    /** Éter: la energía en estado puro. Ignora resistencias, disipa los efectos del enemigo y devuelve poder. */
+    AETHER("aether", 0x9FF8FF, "minecraft:cyan_stained_glass", 1);
 
     /** Valor base de una pieza elemental en el Telar. */
     public static final int COST = 12;
