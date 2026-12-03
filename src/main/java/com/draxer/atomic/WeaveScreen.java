@@ -43,20 +43,41 @@ public final class WeaveScreen extends Screen {
         net.minecraft.client.Minecraft.getInstance().gui.setScreen(parent);
     }
 
+    /** Ancho de cada columna: se ajusta a la pantalla. */
+    private int unit() {
+        return Math.max(100, Math.min(160, (this.width - 40) / 3));
+    }
+
     private int colA() {
-        return this.width / 2 - 245;
+        return this.width / 2 - unit() * 3 / 2 - 10;
     }
 
     private int colB() {
-        return this.width / 2 - 80;
+        return this.width / 2 - unit() / 2;
     }
 
     private int colC() {
-        return this.width / 2 + 95;
+        return this.width / 2 + unit() / 2 + 10;
+    }
+
+    /** Alto de las filas de hechizos: se aprieta si no caben. */
+    private int spellRow() {
+        return Math.max(10, Math.min(12, (this.height - TOP - 6) / MagicState.Spell.values().length));
     }
 
     private int buttonsY() {
         return TOP + MAX_ROWS * ROW + 8;
+    }
+
+    private int buttonW() {
+        return unit() / 3 - 2;
+    }
+
+    /** Recorta un texto con "…" si no cabe. */
+    private String fit(String text, int width) {
+        if (this.font.width(text) <= width) return text;
+        while (text.length() > 1 && this.font.width(text + "…") > width) text = text.substring(0, text.length() - 1);
+        return text + "…";
     }
 
     private static final int MAX_ROWS = SpellWeaver.MAX_PARTS;
@@ -64,7 +85,7 @@ public final class WeaveScreen extends Screen {
     private static final String[] BUTTONS = {"gui.draxatomic.weave.save", "gui.draxatomic.weave.clear", "gui.draxatomic.weave.use"};
 
     private int buttonX(int i) {
-        return colB() + i * 55;
+        return colB() + i * (buttonW() + 3);
     }
 
     @Override
@@ -74,7 +95,7 @@ public final class WeaveScreen extends Screen {
         // Espacios.
         for (int i = 0; i < SpellWeaver.SLOTS; i++) {
             int y = TOP + i * ROW;
-            if (mx >= colA() && mx < colA() + 150 && my >= y && my < y + 11) {
+            if (mx >= colA() && mx < colA() + unit() && my >= y && my < y + 11) {
                 slot = i;
                 load();
                 return true;
@@ -83,7 +104,7 @@ public final class WeaveScreen extends Screen {
         // Piezas del tejido (clic = quitar).
         for (int i = 0; i < draft.size(); i++) {
             int y = TOP + i * ROW;
-            if (mx >= colB() && mx < colB() + 160 && my >= y && my < y + 11) {
+            if (mx >= colB() && mx < colB() + unit() && my >= y && my < y + 11) {
                 draft.remove(i);
                 return true;
             }
@@ -92,15 +113,15 @@ public final class WeaveScreen extends Screen {
         MagicPayloads.Knowledge k = MagicPayloads.Knowledge.latest;
         MagicState.Spell[] spells = MagicState.Spell.values();
         for (int i = 0; i < spells.length; i++) {
-            int y = TOP + i * 12;
-            if (mx >= colC() && mx < colC() + 150 && my >= y && my < y + 11) {
+            int y = TOP + i * spellRow();
+            if (mx >= colC() && mx < colC() + unit() && my >= y && my < y + 11) {
                 if (k.knows(spells[i]) && !draft.contains(spells[i]) && draft.size() < SpellWeaver.MAX_PARTS) draft.add(spells[i]);
                 return true;
             }
         }
         // Botones.
         for (int b = 0; b < BUTTONS.length; b++) {
-            if (mx >= buttonX(b) && mx < buttonX(b) + 52 && my >= buttonsY() && my < buttonsY() + 14) {
+            if (mx >= buttonX(b) && mx < buttonX(b) + buttonW() && my >= buttonsY() && my < buttonsY() + 14) {
                 switch (b) {
                     case 0 -> {
                         if (draft.size() >= 2) send(draft);
@@ -143,15 +164,14 @@ public final class WeaveScreen extends Screen {
         for (int i = 0; i < SpellWeaver.SLOTS; i++) {
             int y = TOP + i * ROW;
             List<MagicState.Spell> parts = k.woven(i);
-            boolean hover = mouseX >= colA() && mouseX < colA() + 150 && mouseY >= y && mouseY < y + 11;
-            if (i == slot || hover) graphics.fill(colA() - 2, y - 1, colA() + 150, y + 11, i == slot ? 0x806A2BCF : 0x40FFFFFF);
+            boolean hover = mouseX >= colA() && mouseX < colA() + unit() && mouseY >= y && mouseY < y + 11;
+            if (i == slot || hover) graphics.fill(colA() - 2, y - 1, colA() + unit(), y + 11, i == slot ? 0x806A2BCF : 0x40FFFFFF);
             String star = k.weave() == i ? "★ " : (i + 1) + ". ";
             Component label = parts.isEmpty() ? Component.translatable("weave.draxatomic.empty") : SpellWeaver.name(parts);
             String text = label.getString();
-            int max = 150 - this.font.width(star) - 4;
+            int max = unit() - this.font.width(star) - 4;
             if (this.font.width(text) > max) {
-                while (text.length() > 1 && this.font.width(text + "…") > max) text = text.substring(0, text.length() - 1);
-                text += "…";
+                text = fit(text, max);
                 if (hover) tip.add(label);
             }
             graphics.text(this.font, Component.literal(star + text), colA(), y + 1, parts.isEmpty() ? 0xFF6A6078 : 0xFFE8E0F0);
@@ -163,14 +183,15 @@ public final class WeaveScreen extends Screen {
         for (int i = 0; i < draft.size(); i++) {
             MagicState.Spell sp = draft.get(i);
             int y = TOP + i * ROW;
-            boolean hover = mouseX >= colB() && mouseX < colB() + 160 && mouseY >= y && mouseY < y + 11;
-            if (hover) graphics.fill(colB() - 2, y - 1, colB() + 160, y + 11, 0x40FF6060);
+            boolean hover = mouseX >= colB() && mouseX < colB() + unit() && mouseY >= y && mouseY < y + 11;
+            if (hover) graphics.fill(colB() - 2, y - 1, colB() + unit(), y + 11, 0x40FF6060);
             graphics.fill(colB() - 6, y + 3, colB() - 3, y + 6, 0xFF000000 | sp.school().color());
             Component role = sp == formPart
                     ? Component.translatable("gui.draxatomic.weave.role_form")
                     : Component.translatable("weave.draxatomic.rune." + sp.id());
-            graphics.text(this.font, Component.literal((i + 1) + ". ").append(Component.translatable("spell.draxatomic." + sp.id())), colB(), y + 1, 0xFFE8E0F0);
-            graphics.text(this.font, role, colB() + 160 - this.font.width(role), y + 1, sp == formPart ? 0xFFFFD54A : 0xFFB07CFF);
+            String spellName = fit((i + 1) + ". " + Component.translatable("spell.draxatomic." + sp.id()).getString(), unit() - this.font.width(role) - 6);
+            graphics.text(this.font, Component.literal(spellName), colB(), y + 1, 0xFFE8E0F0);
+            graphics.text(this.font, role, colB() + unit() - this.font.width(role), y + 1, sp == formPart ? 0xFFFFD54A : 0xFFB07CFF);
             if (hover) tip.add(Component.translatable("gui.draxatomic.weave.remove"));
         }
         if (draft.isEmpty()) graphics.text(this.font, Component.translatable("gui.draxatomic.weave.hint"), colB(), TOP + 1, 0xFF8A8098);
@@ -178,10 +199,10 @@ public final class WeaveScreen extends Screen {
         // Botones.
         for (int b = 0; b < BUTTONS.length; b++) {
             int x = buttonX(b);
-            boolean hover = mouseX >= x && mouseX < x + 52 && mouseY >= buttonsY() && mouseY < buttonsY() + 14;
+            boolean hover = mouseX >= x && mouseX < x + buttonW() && mouseY >= buttonsY() && mouseY < buttonsY() + 14;
             boolean enabled = b == 1 || draft.size() >= 2;
-            graphics.fill(x, buttonsY(), x + 52, buttonsY() + 14, enabled ? (hover ? 0xFF6A2BCF : 0xFF3A1A6A) : 0xFF2A2430);
-            graphics.centeredText(this.font, Component.translatable(BUTTONS[b]), x + 26, buttonsY() + 3, enabled ? 0xFFFFFFFF : 0xFF6A6078);
+            graphics.fill(x, buttonsY(), x + buttonW(), buttonsY() + 14, enabled ? (hover ? 0xFF6A2BCF : 0xFF3A1A6A) : 0xFF2A2430);
+            graphics.centeredText(this.font, Component.translatable(BUTTONS[b]), x + buttonW() / 2, buttonsY() + 3, enabled ? 0xFFFFFFFF : 0xFF6A6078);
         }
 
         // Datos del tejido.
@@ -196,15 +217,18 @@ public final class WeaveScreen extends Screen {
             cost *= SpellWeaver.costMultiplier(draft.size());
             int cap = SpellWeaver.capacity(min);
             float chance = SpellWeaver.chance(draft.size(), min, k.stability());
-            int y = buttonsY() + 22;
+            int y = TOP + SpellWeaver.SLOTS * ROW + 10;
+            int ix = colA();
             graphics.text(this.font, Component.translatable("gui.draxatomic.weave.form",
-                    Component.translatable("weave.draxatomic.form." + SpellWeaver.form(draft).name().toLowerCase())), colB(), y, 0xFFE8E0F0);
-            graphics.text(this.font, Component.translatable("gui.draxatomic.weave.parts", draft.size(), cap, min), colB(), y + 11,
-                    draft.size() > cap ? 0xFFFF6060 : 0xFFB8F5C4);
+                    Component.translatable("weave.draxatomic.form." + SpellWeaver.form(draft).name().toLowerCase())), ix, y, 0xFFE8E0F0);
+            graphics.text(this.font, Component.literal(fit(Component.translatable("gui.draxatomic.weave.parts", draft.size(), cap, min).getString(), unit())),
+                    ix, y + 11, draft.size() > cap ? 0xFFFF6060 : 0xFFB8F5C4);
             int color = chance >= 0.9F ? 0xFFB8F5C4 : chance >= 0.5F ? 0xFFFFD54A : 0xFFFF6060;
-            graphics.text(this.font, Component.translatable("gui.draxatomic.weave.chance", Math.round(chance * 100)), colB(), y + 22, color);
-            graphics.text(this.font, Component.translatable("gui.draxatomic.weave.cost", Math.round(cost)), colB(), y + 33, 0xFF8AF0FF);
-            if (chance < 0.5F) graphics.text(this.font, Component.translatable("gui.draxatomic.weave.danger"), colB(), y + 44, 0xFFFF6060);
+            graphics.text(this.font, Component.translatable("gui.draxatomic.weave.chance", Math.round(chance * 100)), ix, y + 22, color);
+            graphics.text(this.font, Component.translatable("gui.draxatomic.weave.cost", Math.round(cost)), ix, y + 33, 0xFF8AF0FF);
+            if (chance < 0.5F) {
+                graphics.text(this.font, Component.literal(fit(Component.translatable("gui.draxatomic.weave.danger").getString(), unit())), ix, y + 44, 0xFFFF6060);
+            }
         }
 
         // Hechizos que conoces.
@@ -212,18 +236,18 @@ public final class WeaveScreen extends Screen {
         MagicState.Spell[] spells = MagicState.Spell.values();
         for (int i = 0; i < spells.length; i++) {
             MagicState.Spell sp = spells[i];
-            int y = TOP + i * 12;
+            int y = TOP + i * spellRow();
             boolean known = k.knows(sp);
             boolean used = draft.contains(sp);
-            boolean hover = mouseX >= colC() && mouseX < colC() + 150 && mouseY >= y && mouseY < y + 11;
-            if (hover && known && !used) graphics.fill(colC() - 2, y - 1, colC() + 150, y + 11, 0x40FFFFFF);
+            boolean hover = mouseX >= colC() && mouseX < colC() + unit() && mouseY >= y && mouseY < y + 11;
+            if (hover && known && !used) graphics.fill(colC() - 2, y - 1, colC() + unit(), y + 11, 0x40FFFFFF);
             graphics.fill(colC() - 6, y + 3, colC() - 3, y + 6, 0xFF000000 | sp.school().color());
             int lvl = Mastery.level(k.masteryXp(sp));
-            graphics.text(this.font, Component.translatable("spell.draxatomic." + sp.id()), colC(), y + 1,
+            graphics.text(this.font, Component.literal(fit(Component.translatable("spell.draxatomic." + sp.id()).getString(), unit() - 26)), colC(), y + 1,
                     !known ? 0xFF4A4058 : used ? 0xFF7A7088 : 0xFFE8E0F0);
             if (known) {
                 Component lv = Component.translatable("gui.draxatomic.skills.mastery_short", lvl);
-                graphics.text(this.font, lv, colC() + 150 - this.font.width(lv), y + 1, 0xFFB07CFF);
+                graphics.text(this.font, lv, colC() + unit() - this.font.width(lv), y + 1, 0xFFB07CFF);
             }
             if (hover && known) {
                 tip.add(Component.translatable("spell.draxatomic." + sp.id()));
