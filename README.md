@@ -245,4 +245,4 @@ Los textos (incluida la frase) están en `assets/draxatomic/lang/*.json`.
 
 ## Compilar
 
-Java 25 y `./gradlew build`; el jar queda en `build/libs/`. Con el repositorio en GitHub, el workflow incluido compila en cada push y publica el jar como release.
+Java 25 y `./gradlew build`; el jar queda en `build/libs/`. Con el repositorio en GitHub, el workflow incluido compila en cada push y publica el jar como release (desde `main`). Cada push a otra rama publica su jar como pre-release de prueba `dev-<rama>` (por ejemplo `dev-development-magia-profunda`), que se reemplaza en cada push.
