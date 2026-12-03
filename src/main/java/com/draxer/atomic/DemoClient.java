@@ -174,8 +174,8 @@ public final class DemoClient {
             case 2330 -> mc.gui.setScreen(new SkillScreen());
             case 2350 -> shot("skills");
             case 2352 -> mc.gui.setScreen(new WeaveScreen(null));
-            case 2358 -> shot("weave");
-            case 2360 -> mc.gui.setScreen(null);
+            case 2368 -> shot("weave");
+            case 2374 -> mc.gui.setScreen(null);
             // El Santuario (absorbe el poder mágico).
             case 2380 -> cmd(mc, "draxatomic city view sanctuary castle");
             case 2520 -> shot("sanctuary_inside");
