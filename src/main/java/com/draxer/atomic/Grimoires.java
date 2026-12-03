@@ -10,7 +10,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -180,21 +180,21 @@ public final class Grimoires {
 
     /** Grimorios elementales: cada enemigo suelta el de su naturaleza; los jefes, uno al azar. */
     private static Item elementalDrop(LivingEntity dead, RandomSource r, float m) {
-        EntityType<?> t = dead.getType();
+        String t = BuiltInRegistries.ENTITY_TYPE.getKey(dead.getType()).toString();
         Element el = null;
         float chance = 0;
-        if (t == EntityType.BLAZE || t == EntityType.MAGMA_CUBE) { el = Element.FIRE; chance = 0.05F; }
-        else if (t == EntityType.DROWNED) { el = Element.WATER; chance = 0.03F; }
-        else if (t == EntityType.GUARDIAN || t == EntityType.ELDER_GUARDIAN) { el = Element.WATER; chance = t == EntityType.ELDER_GUARDIAN ? 1.0F : 0.08F; }
-        else if (t == EntityType.RAVAGER) { el = Element.EARTH; chance = 0.25F; }
-        else if (t == EntityType.BREEZE || t == EntityType.PHANTOM) { el = Element.WIND; chance = t == EntityType.BREEZE ? 0.10F : 0.03F; }
-        else if (t == EntityType.CREEPER) { el = Element.LIGHTNING; chance = 0.02F; }
-        else if (t == EntityType.CAVE_SPIDER || t == EntityType.WITCH) { el = Element.POISON; chance = t == EntityType.WITCH ? 0.08F : 0.03F; }
-        else if (t == EntityType.WITHER_SKELETON) { el = Element.WITHER; chance = 0.04F; }
-        else if (t == EntityType.WITHER) { el = Element.WITHER; chance = 1.0F; }
-        else if (t == EntityType.ENDERMAN) { el = Element.VOID; chance = 0.03F; }
-        else if (t == EntityType.SHULKER) { el = Element.GRAVITY; chance = 0.08F; }
-        else if (t == EntityType.EVOKER) { chance = 0.25F; }
+        if (t.equals("minecraft:blaze") || t.equals("minecraft:magma_cube")) { el = Element.FIRE; chance = 0.05F; }
+        else if (t.equals("minecraft:drowned")) { el = Element.WATER; chance = 0.03F; }
+        else if (t.equals("minecraft:guardian") || t.equals("minecraft:elder_guardian")) { el = Element.WATER; chance = t.equals("minecraft:elder_guardian") ? 1.0F : 0.08F; }
+        else if (t.equals("minecraft:ravager")) { el = Element.EARTH; chance = 0.25F; }
+        else if (t.equals("minecraft:breeze") || t.equals("minecraft:phantom")) { el = Element.WIND; chance = t.equals("minecraft:breeze") ? 0.10F : 0.03F; }
+        else if (t.equals("minecraft:creeper")) { el = Element.LIGHTNING; chance = 0.02F; }
+        else if (t.equals("minecraft:cave_spider") || t.equals("minecraft:witch")) { el = Element.POISON; chance = t.equals("minecraft:witch") ? 0.08F : 0.03F; }
+        else if (t.equals("minecraft:wither_skeleton")) { el = Element.WITHER; chance = 0.04F; }
+        else if (t.equals("minecraft:wither")) { el = Element.WITHER; chance = 1.0F; }
+        else if (t.equals("minecraft:enderman")) { el = Element.VOID; chance = 0.03F; }
+        else if (t.equals("minecraft:shulker")) { el = Element.GRAVITY; chance = 0.08F; }
+        else if (t.equals("minecraft:evoker")) { chance = 0.25F; }
         else if (dead instanceof BeastEntity b) {
             switch (b.beast()) {
                 case SHADOW_BEAST -> { el = Element.SHADOW; chance = 0.08F; }

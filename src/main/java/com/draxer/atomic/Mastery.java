@@ -97,13 +97,13 @@ public final class Mastery {
         String key = player.getUUID() + "/" + id;
         if (target != null) {
             Object[] streak = STREAKS.get(key);
-            UUID id = target.getUUID();
-            if (streak != null && id.equals(streak[0])) {
+            UUID who = target.getUUID();
+            if (streak != null && who.equals(streak[0])) {
                 int n = (Integer) streak[1] + 1;
                 streak[1] = n;
                 if (n > 4) amount *= (float) Math.max(0.1, Math.pow(0.6, n - 4));
             } else {
-                STREAKS.put(key, new Object[] {id, 1});
+                STREAKS.put(key, new Object[] {who, 1});
             }
         }
         long minute = player.level().getGameTime() / 1200;

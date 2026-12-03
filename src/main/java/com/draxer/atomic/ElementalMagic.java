@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -14,7 +16,6 @@ import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Enemy;
@@ -94,7 +95,7 @@ public final class ElementalMagic {
 
     /** Multiplicador de daño de un elemento contra este enemigo (2 = débil, 0,25 = resiste, 0 = inmune). */
     public static float factor(LivingEntity e, Element el) {
-        boolean undead = e.getType().is(EntityTypeTags.UNDEAD);
+        boolean undead = BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(e.getType()).is(EntityTypeTags.UNDEAD);
         boolean vamp = vampiric(e);
         boolean flying = e.isNoGravity() || e instanceof BeastEntity bf && bf.beast().flyer();
         return switch (el) {
@@ -208,8 +209,8 @@ public final class ElementalMagic {
                     area(level, player, at, 3.0, e -> hurt(level, player, e, damage * 0.4F));
                 }
                 case TEMPEST -> {
-                    LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level, EntitySpawnReason.TRIGGERED);
-                    if (bolt != null) {
+                    var made = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.withDefaultNamespace("lightning_bolt")).create(level, EntitySpawnReason.TRIGGERED);
+                    if (made instanceof LightningBolt bolt) {
                         bolt.snapTo(at.x, at.y, at.z, 0, 0);
                         bolt.setVisualOnly(true);
                         level.addFreshEntity(bolt);
