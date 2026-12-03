@@ -10,6 +10,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -49,6 +50,23 @@ public final class Grimoires {
 
     public static final DeferredHolder<Item, Item> FORBIDDEN = register("grimoire_forbidden", null, GrimoireItem.Rarity.FORBIDDEN);
 
+    /** Grimorios elementales: uno por elemento y uno que enseña un elemento al azar. */
+    private static final Map<Element, DeferredHolder<Item, Item>> ELEMENTAL = new EnumMap<>(Element.class);
+
+    static {
+        for (Element element : Element.values()) {
+            ELEMENTAL.put(element, DraxAtomic.ITEMS.registerItem("grimoire_" + element.id() + "_element",
+                    properties -> new GrimoireItem(properties.stacksTo(16).rarity(net.minecraft.world.item.Rarity.RARE), element)));
+        }
+    }
+
+    public static final DeferredHolder<Item, Item> ELEMENTAL_RANDOM = DraxAtomic.ITEMS.registerItem("grimoire_elemental",
+            properties -> new GrimoireItem(properties.stacksTo(16).rarity(net.minecraft.world.item.Rarity.UNCOMMON), (Element) null));
+
+    public static Item elemental(Element element) {
+        return ELEMENTAL.get(element).value();
+    }
+
     /** Si el jugador ya recibió el grimorio de inicio. */
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Boolean>> STARTER = Mana.ATTACHMENTS.register("starter_grimoire",
             () -> AttachmentType.builder(() -> false).serialize(Codec.BOOL.fieldOf("value")).copyOnDeath().build());
@@ -56,7 +74,7 @@ public final class Grimoires {
     private static DeferredHolder<Item, Item> register(String id, MagicState.School school, GrimoireItem.Rarity rarity) {
         net.minecraft.world.item.Rarity shown = switch (rarity) {
             case COMMON, ANY -> net.minecraft.world.item.Rarity.UNCOMMON;
-            case RARE -> net.minecraft.world.item.Rarity.RARE;
+            case RARE, ELEMENT -> net.minecraft.world.item.Rarity.RARE;
             case FORBIDDEN -> net.minecraft.world.item.Rarity.EPIC;
         };
         return DraxAtomic.ITEMS.registerItem(id, properties -> new GrimoireItem(properties.stacksTo(16).rarity(shown), school, rarity));
@@ -80,6 +98,8 @@ public final class Grimoires {
             list.add(rare(school));
         }
         list.add(FORBIDDEN.value());
+        list.add(ELEMENTAL_RANDOM.value());
+        for (Element element : Element.values()) list.add(elemental(element));
         return list;
     }
 
@@ -92,7 +112,18 @@ public final class Grimoires {
 
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || !AtomicConfig.starterGrimoire()) return;
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        // Afinidad elemental de nacimiento (también para los jugadores de antes).
+        MagicState st = Magic.state(player);
+        if (st.affinity() < 0) {
+            Element born = Element.randomAffinity(player.getRandom());
+            st = st.withAffinity(born);
+            if (st.masteryXp(born) < Mastery.xpFor(Mastery.COMBO_LEVEL)) st = st.withMastery(born.key(), Mastery.xpFor(Mastery.COMBO_LEVEL));
+            Magic.setState(player, st);
+            player.sendSystemMessage(Component.translatable("message.draxatomic.affinity",
+                    Component.translatable("element.draxatomic." + born.id()).withColor(born.color())).withStyle(ChatFormatting.LIGHT_PURPLE));
+        }
+        if (!AtomicConfig.starterGrimoire()) return;
         if (player.getData(STARTER)) return;
         player.setData(STARTER, true);
         // Solo a quien empieza sin hechizos (los mundos anteriores a los grimorios ya los saben todos).
@@ -143,5 +174,46 @@ public final class Grimoires {
             if (r.nextFloat() < 0.5F * m) drop = rare(randomSchool(r));
         }
         if (drop != null) dead.spawnAtLocation(level, new ItemStack(drop));
+        Item elemental = elementalDrop(dead, r, m);
+        if (elemental != null) dead.spawnAtLocation(level, new ItemStack(elemental));
+    }
+
+    /** Grimorios elementales: cada enemigo suelta el de su naturaleza; los jefes, uno al azar. */
+    private static Item elementalDrop(LivingEntity dead, RandomSource r, float m) {
+        EntityType<?> t = dead.getType();
+        Element el = null;
+        float chance = 0;
+        if (t == EntityType.BLAZE || t == EntityType.MAGMA_CUBE) { el = Element.FIRE; chance = 0.05F; }
+        else if (t == EntityType.DROWNED) { el = Element.WATER; chance = 0.03F; }
+        else if (t == EntityType.GUARDIAN || t == EntityType.ELDER_GUARDIAN) { el = Element.WATER; chance = t == EntityType.ELDER_GUARDIAN ? 1.0F : 0.08F; }
+        else if (t == EntityType.RAVAGER) { el = Element.EARTH; chance = 0.25F; }
+        else if (t == EntityType.BREEZE || t == EntityType.PHANTOM) { el = Element.WIND; chance = t == EntityType.BREEZE ? 0.10F : 0.03F; }
+        else if (t == EntityType.CREEPER) { el = Element.LIGHTNING; chance = 0.02F; }
+        else if (t == EntityType.CAVE_SPIDER || t == EntityType.WITCH) { el = Element.POISON; chance = t == EntityType.WITCH ? 0.08F : 0.03F; }
+        else if (t == EntityType.WITHER_SKELETON) { el = Element.WITHER; chance = 0.04F; }
+        else if (t == EntityType.WITHER) { el = Element.WITHER; chance = 1.0F; }
+        else if (t == EntityType.ENDERMAN) { el = Element.VOID; chance = 0.03F; }
+        else if (t == EntityType.SHULKER) { el = Element.GRAVITY; chance = 0.08F; }
+        else if (t == EntityType.EVOKER) { chance = 0.25F; }
+        else if (dead instanceof BeastEntity b) {
+            switch (b.beast()) {
+                case SHADOW_BEAST -> { el = Element.SHADOW; chance = 0.08F; }
+                case SLIME_GOLEM -> { el = Element.SLIME; chance = 0.05F; }
+                case MANA_WRAITH -> { el = Element.VOID; chance = 0.08F; }
+                case CHIMERA_ALPHA -> chance = 1.0F;
+                default -> {}
+            }
+        } else if (dead instanceof AuroraEntity) { el = Element.LIGHT; chance = 1.0F; }
+        else if (dead instanceof RoundsKnightEntity k) {
+            el = switch (k.rank()) {
+                case FLAME -> Element.FIRE;
+                case FROST -> Element.WATER;
+                case VOID -> Element.GRAVITY;
+                default -> Element.LIGHT;
+            };
+            chance = 0.6F;
+        } else if (dead instanceof BloodLordEntity) { chance = 0.6F; }
+        if (chance <= 0 || r.nextFloat() >= Math.min(1.0F, chance * m)) return null;
+        return el == null ? ELEMENTAL_RANDOM.value() : elemental(el);
     }
 }

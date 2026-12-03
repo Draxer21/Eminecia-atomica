@@ -21,10 +21,13 @@ import java.util.Map;
  * @param stability   estabilidad extra al tejer hechizos (Grimorios prohibidos leídos)
  * @param weave       hechizo tejido elegido (-1 = un hechizo normal)
  * @param woven       los hechizos tejidos: hasta {@link SpellWeaver#SLOTS}, cada uno una lista de ids de hechizos
+ *                    (y de elementos, con el prefijo "el:")
+ * @param elements    elementos aprendidos (bits de {@link Element#bit()})
+ * @param affinity    afinidad elemental de nacimiento (índice de {@link Element}; -1 = aún sin asignar)
  */
 public record MagicState(int spell, int compression, int toggles, int points, int xp, Map<String, Integer> skills, int learned,
-                         Map<String, Integer> mastery, int stability, int weave, List<List<String>> woven) {
-    public static final MagicState EMPTY = new MagicState(0, 0, 0, 0, 0, Map.of(), 0, Map.of(), 0, -1, List.of());
+                         Map<String, Integer> mastery, int stability, int weave, List<List<String>> woven, int elements, int affinity) {
+    public static final MagicState EMPTY = new MagicState(0, 0, 0, 0, 0, Map.of(), 0, Map.of(), 0, -1, List.of(), 0, -1);
 
     public static final com.mojang.serialization.MapCodec<MagicState> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
             Codec.INT.optionalFieldOf("spell", 0).forGetter(MagicState::spell),
@@ -37,11 +40,13 @@ public record MagicState(int spell, int compression, int toggles, int points, in
             Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("mastery", Map.of()).forGetter(MagicState::mastery),
             Codec.INT.optionalFieldOf("stability", 0).forGetter(MagicState::stability),
             Codec.INT.optionalFieldOf("weave", -1).forGetter(MagicState::weave),
-            Codec.STRING.listOf().listOf().optionalFieldOf("woven", List.of()).forGetter(MagicState::woven))
+            Codec.STRING.listOf().listOf().optionalFieldOf("woven", List.of()).forGetter(MagicState::woven),
+            Codec.INT.optionalFieldOf("elements", 0).forGetter(MagicState::elements),
+            Codec.INT.optionalFieldOf("affinity", -1).forGetter(MagicState::affinity))
             .apply(i, MagicState::new));
 
     public MagicState learn(Spell selected) {
-        return new MagicState(selected.ordinal(), compression, toggles, points, xp, skills, learned | selected.bit(), mastery, stability, -1, woven);
+        return new MagicState(selected.ordinal(), compression, toggles, points, xp, skills, learned | selected.bit(), mastery, stability, -1, woven, elements, affinity);
     }
 
     public int level(Upgrade upgrade) {
@@ -60,16 +65,16 @@ public record MagicState(int spell, int compression, int toggles, int points, in
     public MagicState withMastery(Spell spell, int xp) {
         Map<String, Integer> map = new HashMap<>(mastery);
         map.put(spell.id(), xp);
-        return new MagicState(this.spell, compression, toggles, points, this.xp, skills, learned, map, stability, weave, woven);
+        return new MagicState(this.spell, compression, toggles, points, this.xp, skills, learned, map, stability, weave, woven, elements, affinity);
     }
 
     public MagicState withStability(int stability) {
-        return new MagicState(spell, compression, toggles, points, xp, skills, learned, mastery, stability, weave, woven);
+        return new MagicState(spell, compression, toggles, points, xp, skills, learned, mastery, stability, weave, woven, elements, affinity);
     }
 
     /** Elige un hechizo tejido (-1 = volver a los hechizos normales). */
     public MagicState withWeave(int weave) {
-        return new MagicState(spell, compression, toggles, points, xp, skills, learned, mastery, stability, weave, woven);
+        return new MagicState(spell, compression, toggles, points, xp, skills, learned, mastery, stability, weave, woven, elements, affinity);
     }
 
     /** Piezas del hechizo tejido de un espacio (vacío si no hay). */
@@ -82,12 +87,60 @@ public record MagicState(int spell, int compression, int toggles, int points, in
         return parts;
     }
 
+    /** Elementos del hechizo tejido de un espacio. */
+    public List<Element> wovenElements(int slot) {
+        if (slot < 0 || slot >= woven.size()) return List.of();
+        List<Element> parts = new ArrayList<>();
+        for (String id : woven.get(slot)) {
+            if (id.startsWith("el:") && Element.byId(id.substring(3)) != null) parts.add(Element.byId(id.substring(3)));
+        }
+        return parts;
+    }
+
+    /** Piezas en total (hechizos + elementos). */
+    public int wovenSize(int slot) {
+        return woven(slot).size() + wovenElements(slot).size();
+    }
+
+    public boolean knows(Element element) {
+        return (elements & element.bit()) != 0 || affinity == element.ordinal();
+    }
+
+    public Element affinityElement() {
+        return affinity >= 0 && affinity < Element.values().length ? Element.values()[affinity] : null;
+    }
+
+    public MagicState withElement(Element element) {
+        return new MagicState(spell, compression, toggles, points, xp, skills, learned, mastery, stability, weave, woven, elements | element.bit(), affinity);
+    }
+
+    public MagicState withAffinity(Element element) {
+        return new MagicState(spell, compression, toggles, points, xp, skills, learned, mastery, stability, weave, woven, elements | element.bit(), element.ordinal());
+    }
+
+    /** Experiencia de maestría de un elemento. */
+    public int masteryXp(Element element) {
+        return mastery.getOrDefault(element.key(), 0);
+    }
+
+    public MagicState withMastery(String key, int xp) {
+        Map<String, Integer> map = new HashMap<>(mastery);
+        map.put(key, xp);
+        return new MagicState(this.spell, compression, toggles, points, this.xp, skills, learned, map, stability, weave, woven, elements, affinity);
+    }
+
     public MagicState withWoven(int slot, List<Spell> parts) {
+        return withWoven(slot, parts, List.of());
+    }
+
+    public MagicState withWoven(int slot, List<Spell> parts, List<Element> elementParts) {
         List<List<String>> list = new ArrayList<>(woven);
         while (list.size() <= slot) list.add(List.of());
-        list.set(slot, parts.stream().map(Spell::id).toList());
+        List<String> ids = new ArrayList<>(parts.stream().map(Spell::id).toList());
+        for (Element e : elementParts) ids.add(e.key());
+        list.set(slot, ids);
         return new MagicState(spell, compression, toggles, points, xp, skills, learned, mastery, stability,
-                parts.isEmpty() && weave == slot ? -1 : weave, list);
+                ids.isEmpty() && weave == slot ? -1 : weave, list, elements, affinity);
     }
 
     public boolean on(Spell spell) {
@@ -95,26 +148,26 @@ public record MagicState(int spell, int compression, int toggles, int points, in
     }
 
     public MagicState withSpell(int value) {
-        return new MagicState(value, compression, toggles, points, xp, skills, learned, mastery, stability, -1, woven);
+        return new MagicState(value, compression, toggles, points, xp, skills, learned, mastery, stability, -1, woven, elements, affinity);
     }
 
     public MagicState withCompression(int value) {
-        return new MagicState(spell, value, toggles, points, xp, skills, learned, mastery, stability, weave, woven);
+        return new MagicState(spell, value, toggles, points, xp, skills, learned, mastery, stability, weave, woven, elements, affinity);
     }
 
     public MagicState withToggle(Spell spell, boolean active) {
         int t = active ? toggles | spell.bit() : toggles & ~spell.bit();
-        return new MagicState(this.spell, compression, t, points, xp, skills, learned, mastery, stability, weave, woven);
+        return new MagicState(this.spell, compression, t, points, xp, skills, learned, mastery, stability, weave, woven, elements, affinity);
     }
 
     public MagicState withPoints(int points, int xp) {
-        return new MagicState(spell, compression, toggles, points, xp, skills, learned, mastery, stability, weave, woven);
+        return new MagicState(spell, compression, toggles, points, xp, skills, learned, mastery, stability, weave, woven, elements, affinity);
     }
 
     public MagicState withSkill(Upgrade upgrade, int level) {
         Map<String, Integer> map = new HashMap<>(skills);
         map.put(upgrade.id(), level);
-        return new MagicState(spell, compression, toggles, points, xp, map, learned, mastery, stability, weave, woven);
+        return new MagicState(spell, compression, toggles, points, xp, map, learned, mastery, stability, weave, woven, elements, affinity);
     }
 
     /**

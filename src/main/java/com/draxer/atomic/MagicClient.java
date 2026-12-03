@@ -47,6 +47,7 @@ public final class MagicClient {
     public static void registerPayloads(RegisterClientPayloadHandlersEvent event) {
         event.register(MagicPayloads.Sync.TYPE, (payload, context) -> MagicPayloads.Sync.latest = payload);
         event.register(MagicPayloads.Knowledge.TYPE, (payload, context) -> MagicPayloads.Knowledge.latest = payload);
+        event.register(MagicPayloads.Elements.TYPE, (payload, context) -> MagicPayloads.Elements.latest = payload);
     }
 
     @SubscribeEvent
@@ -101,9 +102,10 @@ public final class MagicClient {
         if (!show) return;
         int x = cx + 91 + 8;
         MagicPayloads.Knowledge knowledge = MagicPayloads.Knowledge.latest;
-        if (knowledge.weave() >= 0 && knowledge.woven(knowledge.weave()).size() >= 2) {
+        int w = knowledge.weave();
+        if (w >= 0 && knowledge.woven(w).size() + knowledge.wovenElements(w).size() >= 2) {
             // Hechizo tejido elegido.
-            graphics.text(mc.font, Component.literal("✧ ").append(SpellWeaver.name(knowledge.woven(knowledge.weave()))), x, y - 10, 0xFFFFD54A);
+            graphics.text(mc.font, Component.literal("✧ ").append(SpellWeaver.name(knowledge.woven(w), knowledge.wovenElements(w))), x, y - 10, 0xFFFFD54A);
         } else {
             int mastery = Mastery.level(knowledge.masteryXp(spell));
             Component spellLabel = Component.literal("✦ ").append(name);

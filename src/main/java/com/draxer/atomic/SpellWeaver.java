@@ -57,6 +57,8 @@ public final class SpellWeaver {
     public static final int SLOTS = 6;
     public static final int MAX_PARTS = 6;
     public static final int MAX_STABILITY = 5;
+    /** En los paquetes, las piezas elementales van como 100 + índice del elemento. */
+    public static final int ELEMENT_OFFSET = 100;
 
     public enum Form { BEAM, LANCE, DASH, ZONE, WARD, NOVA }
 
@@ -122,15 +124,22 @@ public final class SpellWeaver {
 
     /** Nombre del tejido: "Haz de Sobrecarga, Multiplicidad y Sed". */
     public static MutableComponent name(List<MagicState.Spell> parts) {
-        if (parts.isEmpty()) return Component.translatable("weave.draxatomic.empty");
+        return name(parts, List.of());
+    }
+
+    /** Con elementos: "Haz de Fuego, Viento y Sobrecarga". */
+    public static MutableComponent name(List<MagicState.Spell> parts, List<Element> elements) {
+        if (parts.isEmpty() && elements.isEmpty()) return Component.translatable("weave.draxatomic.empty");
         MutableComponent form = Component.translatable("weave.draxatomic.form." + form(parts).name().toLowerCase());
-        List<MagicState.Spell> runes = runes(parts);
-        if (runes.isEmpty()) return form;
-        MutableComponent list = rune(runes.get(0));
-        for (int i = 1; i < runes.size(); i++) {
-            list = i == runes.size() - 1
-                    ? Component.translatable("weave.draxatomic.and", list, rune(runes.get(i)))
-                    : list.append(Component.literal(", ")).append(rune(runes.get(i)));
+        List<MutableComponent> words = new ArrayList<>();
+        for (Element e : elements) words.add(Component.translatable("element.draxatomic." + e.id()));
+        for (MagicState.Spell r : runes(parts)) words.add(rune(r));
+        if (words.isEmpty()) return form;
+        MutableComponent list = words.get(0);
+        for (int i = 1; i < words.size(); i++) {
+            list = i == words.size() - 1
+                    ? Component.translatable("weave.draxatomic.and", list, words.get(i))
+                    : list.append(Component.literal(", ")).append(words.get(i));
         }
         return Component.translatable("weave.draxatomic.name", form, list);
     }
@@ -147,6 +156,8 @@ public final class SpellWeaver {
         List<MagicState.Spell> parts;
         Set<MagicState.Spell> runes = EnumSet.noneOf(MagicState.Spell.class);
         Set<MagicState.School> essence = EnumSet.noneOf(MagicState.School.class);
+        Set<Element> elements = EnumSet.noneOf(Element.class);
+        List<ElementalMagic.Reaction> reactions = List.of();
         float damage;
         int count = 1;
         float range = 1;
@@ -161,16 +172,23 @@ public final class SpellWeaver {
         }
     }
 
-    static Profile profile(ServerPlayer player, List<MagicState.Spell> parts, float compression) {
+    static Profile profile(ServerPlayer player, List<MagicState.Spell> parts, List<Element> elements, float compression) {
         Profile p = new Profile();
         p.parts = parts;
         p.form = form(parts);
         p.runes.addAll(runes(parts));
         for (MagicState.Spell s : parts) p.essence.add(s.school());
+        p.elements.addAll(elements);
+        p.reactions = ElementalMagic.reactions(p.elements);
         float mastery = 0;
         for (MagicState.Spell s : parts) mastery += Mastery.powerFactor(player, s);
-        mastery /= parts.size();
-        p.damage = 10.0F * Magic.power(player) * mastery * compression * (1.0F + 0.3F * (parts.size() - 1));
+        for (Element e : elements) mastery += Mastery.powerFactor(Mastery.level(player, e));
+        int pieces = parts.size() + elements.size();
+        mastery /= Math.max(1, pieces);
+        p.damage = 10.0F * Magic.power(player) * mastery * compression * (1.0F + 0.3F * (pieces - 1));
+        p.damage *= 1.0F + 0.15F * elements.size();
+        Element affinity = Magic.state(player).affinityElement();
+        if (affinity != null && p.elements.contains(affinity)) p.damage *= 1.25F;
         if (p.has(MagicState.Spell.OVERLOAD)) p.damage *= 1.8F;
         if (p.has(MagicState.Spell.AWAKENING)) {
             p.damage *= 1.2F;
@@ -193,15 +211,21 @@ public final class SpellWeaver {
 
     /** Costo real de un tejido para este jugador. */
     static int cost(ServerPlayer player, List<MagicState.Spell> parts) {
-        float total = 0;
-        for (MagicState.Spell s : parts) total += Magic.cost(player, baseCost(s)) * Mastery.costFactor(player, s);
-        if (parts.contains(MagicState.Spell.CONCEAL)) total *= 0.9F;
-        return Math.max(1, Math.round(total * costMultiplier(parts.size())));
+        return cost(player, parts, List.of());
     }
 
-    static int minMastery(ServerPlayer player, List<MagicState.Spell> parts) {
+    static int cost(ServerPlayer player, List<MagicState.Spell> parts, List<Element> elements) {
+        float total = 0;
+        for (MagicState.Spell s : parts) total += Magic.cost(player, baseCost(s)) * Mastery.costFactor(player, s);
+        for (Element e : elements) total += Magic.cost(player, Element.COST) * Mastery.costFactor(Mastery.level(player, e));
+        if (parts.contains(MagicState.Spell.CONCEAL)) total *= 0.9F;
+        return Math.max(1, Math.round(total * costMultiplier(parts.size() + elements.size())));
+    }
+
+    static int minMastery(ServerPlayer player, List<MagicState.Spell> parts, List<Element> elements) {
         int min = Mastery.MAX_LEVEL;
         for (MagicState.Spell s : parts) min = Math.min(min, Mastery.level(player, s));
+        for (Element e : elements) min = Math.min(min, Mastery.level(player, e));
         return player.isCreative() ? Mastery.MAX_LEVEL : min;
     }
 
@@ -209,7 +233,9 @@ public final class SpellWeaver {
     static void cast(ServerPlayer player, int slot) {
         ServerLevel level = (ServerLevel) player.level();
         List<MagicState.Spell> parts = Magic.state(player).woven(slot);
-        if (parts.size() < 2) {
+        List<Element> elements = Magic.state(player).wovenElements(slot);
+        int pieces = parts.size() + elements.size();
+        if (pieces < 2) {
             player.sendOverlayMessage(Component.translatable("message.draxatomic.weave_empty").withStyle(ChatFormatting.GRAY));
             return;
         }
@@ -220,26 +246,38 @@ public final class SpellWeaver {
                 return;
             }
         }
-        int cost = cost(player, parts);
+        for (Element e : elements) {
+            if (!Magic.state(player).knows(e) && !player.isCreative()) {
+                player.sendOverlayMessage(Component.translatable("message.draxatomic.weave_unknown",
+                        Component.translatable("element.draxatomic." + e.id())).withStyle(ChatFormatting.GRAY));
+                return;
+            }
+        }
+        int cost = cost(player, parts, elements);
         if (!Mana.spend(player, cost)) {
             player.sendOverlayMessage(Component.translatable("message.draxatomic.no_power", cost).withStyle(ChatFormatting.RED));
             return;
         }
         Progression.dailyProgress(player, Progression.Daily.CAST, 1);
-        float chance = chance(parts.size(), minMastery(player, parts), Magic.state(player).stability());
+        float chance = chance(pieces, minMastery(player, parts, elements), Magic.state(player).stability());
         if (player.getRandom().nextFloat() > chance) {
-            backlash(level, player, parts);
+            backlash(level, player, parts, elements);
             for (MagicState.Spell s : parts) Mastery.gain(player, s, 1, null);
+            for (Element e : elements) Mastery.gain(player, e, 1, null);
             return;
         }
-        Profile p = profile(player, parts, Magic.consumeCompression(player));
-        player.sendOverlayMessage(name(parts).withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
+        Profile p = profile(player, parts, elements, Magic.consumeCompression(player));
+        MutableComponent shown = name(parts, elements);
+        for (ElementalMagic.Reaction r : p.reactions) {
+            shown = shown.append(Component.literal(" ⚡ ")).append(Component.translatable("reaction.draxatomic." + r.id()).withStyle(ChatFormatting.GOLD));
+        }
+        player.sendOverlayMessage(shown.withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
         if (p.has(MagicState.Spell.OVERLOAD)) {
-            float hp = Math.min(2.0F + parts.size(), player.getHealth() - 2.0F);
+            float hp = Math.min(2.0F + pieces, player.getHealth() - 2.0F);
             if (hp > 0) player.hurtServer(level, level.damageSources().magic(), hp);
         }
         if (!p.has(MagicState.Spell.CONCEAL)) {
-            level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.EVOKER_CAST_SPELL, SoundSource.PLAYERS, 0.9F, 1.4F - parts.size() * 0.08F);
+            level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.EVOKER_CAST_SPELL, SoundSource.PLAYERS, 0.9F, 1.4F - pieces * 0.08F);
         }
         unleash(level, player, p);
         if (p.echo) schedule(20, () -> {
@@ -250,7 +288,9 @@ public final class SpellWeaver {
             }
         });
         Achievements.grant(player, "first_combo");
+        if (!p.reactions.isEmpty()) Achievements.grant(player, "first_reaction");
         for (MagicState.Spell s : parts) Mastery.gain(player, s, 3, null);
+        for (Element e : elements) Mastery.gain(player, e, 3, null);
     }
 
     private static void unleash(ServerLevel level, ServerPlayer player, Profile p) {
@@ -286,7 +326,7 @@ public final class SpellWeaver {
                 from = to.add(0, 14, 0);
                 to = clip(level, player, from, to.add(0, -1, 0));
             }
-            float width = p.form == Form.LANCE ? 0.6F : 0.9F + 0.1F * p.parts.size();
+            float width = p.form == Form.LANCE ? 0.6F : 0.9F + 0.1F * (p.parts.size() + p.elements.size());
             Fx3D.lance(level, from.add(to.subtract(from).normalize().scale(1.2)), to, glass(p));
             trail(level, p, from, to);
             for (LivingEntity e : along(level, player, from, to, width)) strike(level, player, p, e, p.damage / (p.count > 1 ? 1.4F : 1.0F));
@@ -355,7 +395,7 @@ public final class SpellWeaver {
 
     private static void ward(ServerLevel level, ServerPlayer player, Profile p) {
         WARDS.put(player.getUUID(), new Ward(p, level.getGameTime() + (long) (100 * p.persist)));
-        player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, (int) (100 * p.persist), Math.min(4, p.parts.size() - 1), false, false));
+        player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, (int) (100 * p.persist), Math.min(4, p.parts.size() + p.elements.size() - 1), false, false));
         Fx3D.ring(level, player.position().add(0, 1.0, 0), 1.6, 12, 20);
         level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.SHIELD_BLOCK.value(), SoundSource.PLAYERS, 1.0F, 0.8F);
     }
@@ -383,8 +423,16 @@ public final class SpellWeaver {
         if (e == player || SlimeSkills.isFriend(e, player)) return;
         if (p.essence.contains(MagicState.School.MANA)) damage *= 1.15F;
         if (p.has(MagicState.Spell.SHADOW_STEALTH) && e instanceof Mob mob && mob.getTarget() != player) damage *= 1.5F;
+        if (!p.elements.isEmpty()) {
+            // Debilidades y resistencias elementales.
+            float f = ElementalMagic.factor(e, p.elements);
+            if (f >= 1.5F) level.sendParticles(ParticleTypes.CRIT, e.getX(), e.getY() + e.getBbHeight(), e.getZ(), 12, 0.3, 0.3, 0.3, 0.2);
+            else if (f <= 0.5F) level.sendParticles(ParticleTypes.SMOKE, e.getX(), e.getY() + e.getBbHeight(), e.getZ(), 6, 0.2, 0.2, 0.2, 0.01);
+            damage *= f;
+        }
         e.invulnerableTime = 0;
-        if (!e.hurtServer(level, level.damageSources().indirectMagic(player, player), damage)) return;
+        if (damage <= 0 || !e.hurtServer(level, level.damageSources().indirectMagic(player, player), damage)) return;
+        if (!p.elements.isEmpty()) ElementalMagic.onHit(level, player, e, p.elements, damage, p.persist);
         int t = (int) (60 * p.persist);
         if (p.essence.contains(MagicState.School.SHADOW)) e.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, t / 2, 0));
         if (p.essence.contains(MagicState.School.SLIME)) e.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, t, 1));
@@ -398,11 +446,13 @@ public final class SpellWeaver {
         if (p.lifesteal > 0) player.heal(Math.min(4.0F, damage * p.lifesteal));
         if (e instanceof Enemy) {
             for (MagicState.Spell s : p.parts) Mastery.gain(player, s, 1, e);
+            for (Element el : p.elements) Mastery.gain(player, el, 1, e);
         }
     }
 
     /** Al llegar: Sobrecarga estalla, Plataforma deja un pantano, Paso sombra te lleva. */
     private static void impact(ServerLevel level, ServerPlayer player, Profile p, Vec3 at, boolean first) {
+        if (first && !p.reactions.isEmpty()) ElementalMagic.onImpact(level, player, at, p.reactions, p.damage);
         if (p.has(MagicState.Spell.OVERLOAD)) {
             level.sendParticles(ModParticles.SHOCKWAVE.value(), at.x, at.y + 0.5, at.z, 1, 0, 0, 0, 0);
             level.playSound(null, at.x, at.y, at.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.8F, 1.3F);
@@ -427,8 +477,8 @@ public final class SpellWeaver {
     // ---------------------------------------------------------------- desgarro
 
     /** El tejido falla: explota, quema el poder o se vuelve contra ti. Más piezas, peor. */
-    private static void backlash(ServerLevel level, ServerPlayer player, List<MagicState.Spell> parts) {
-        int n = parts.size();
+    private static void backlash(ServerLevel level, ServerPlayer player, List<MagicState.Spell> parts, List<Element> elements) {
+        int n = parts.size() + elements.size();
         int roll = player.getRandom().nextInt(6 + n);
         Vec3 c = player.position().add(0, 1, 0);
         if (roll < 2 + n) {
@@ -461,6 +511,17 @@ public final class SpellWeaver {
                     case MANA -> player.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 160, 0));
                 }
             }
+            for (Element el : elements) {
+                switch (el) {
+                    case FIRE -> player.igniteForSeconds(4.0F);
+                    case POISON -> player.addEffect(new MobEffectInstance(MobEffects.POISON, 120, 1));
+                    case WITHER -> player.addEffect(new MobEffectInstance(MobEffects.WITHER, 100, 1));
+                    case GRAVITY, EARTH -> player.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 120, 3));
+                    case WIND -> player.push(0, 1.2, 0);
+                    default -> player.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 160, 0));
+                }
+            }
+            player.hurtMarked = true;
             player.hurtServer(level, level.damageSources().magic(), 2.0F * n);
             message(player, "message.draxatomic.weave_inverts");
         } else {
@@ -501,6 +562,7 @@ public final class SpellWeaver {
     }
 
     private static String glass(Profile p) {
+        if (!p.elements.isEmpty()) return p.elements.iterator().next().glass();
         MagicState.Spell part = formPart(p.parts);
         MagicState.School school = part != null ? part.school() : p.parts.get(0).school();
         return switch (school) {
@@ -523,14 +585,21 @@ public final class SpellWeaver {
     private static void trail(ServerLevel level, Profile p, Vec3 from, Vec3 to) {
         Vec3 seg = to.subtract(from);
         int steps = Math.max(4, (int) (seg.length() * 1.5));
-        List<MagicState.School> schools = new ArrayList<>(p.essence);
+        List<ParticleOptions> kinds = new ArrayList<>();
+        for (Element e : p.elements) kinds.add(ElementalMagic.particle(e));
+        for (MagicState.School s : p.essence) kinds.add(particle(s));
+        if (kinds.isEmpty()) kinds.add(ModParticles.VIOLET_SPARK.value());
         for (int i = 0; i < steps; i++) {
             Vec3 at = from.add(seg.scale(i / (double) steps));
-            level.sendParticles(particle(schools.get(i % schools.size())), at.x, at.y, at.z, 1, 0.08, 0.08, 0.08, 0);
+            level.sendParticles(kinds.get(i % kinds.size()), at.x, at.y, at.z, 1, 0.08, 0.08, 0.08, 0);
         }
     }
 
     private static void burst(ServerLevel level, Profile p, Vec3 at, int count) {
+        for (Element e : p.elements) {
+            level.sendParticles(ElementalMagic.particle(e), at.x, at.y, at.z, Math.min(80, count / 2), 1.5, 0.6, 1.5, 0.05);
+        }
+        if (p.essence.isEmpty()) return;
         for (MagicState.School s : p.essence) {
             level.sendParticles(particle(s), at.x, at.y, at.z, Math.min(120, count / p.essence.size()), 1.5, 0.6, 1.5, 0.05);
         }
@@ -586,20 +655,66 @@ public final class SpellWeaver {
         WARDS.remove(player);
     }
 
+    /** Un lodazal o pantano que ralentiza (reacción de tierra + agua). */
+    static void slowField(ServerLevel level, ServerPlayer player, Vec3 at, double radius, int ticks) {
+        Profile field = new Profile();
+        field.parts = List.of();
+        field.essence.add(MagicState.School.SLIME);
+        field.count = Math.max(1, (int) Math.round(radius - 2.5));
+        field.damage = 0;
+        ZONES.add(new Zone(level, player.getUUID(), at, field, new int[] {ticks}));
+        level.sendParticles(ParticleTypes.SPLASH, at.x, at.y + 0.3, at.z, 40, radius / 2, 0.1, radius / 2, 0);
+    }
+
+    /** Agujero negro (vacío + gravedad): traga a los enemigos cercanos durante 3 segundos. */
+    static void blackHole(ServerLevel level, ServerPlayer player, Vec3 at, float damage) {
+        Vec3 c = at.add(0, 1.5, 0);
+        Fx3D.core(level, c, 10, 1.6, player.getUUID());
+        level.playSound(null, c.x, c.y, c.z, SoundEvents.PORTAL_TRIGGER, SoundSource.PLAYERS, 1.0F, 0.5F);
+        for (int k = 0; k < 12; k++) {
+            int pulse = k;
+            schedule(1 + k * 5, () -> {
+                level.sendParticles(ParticleTypes.REVERSE_PORTAL, c.x, c.y, c.z, 40, 2.5, 1.5, 2.5, 0.2);
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(c, c).inflate(7),
+                        e -> e != player && e.isAlive() && !SlimeSkills.isFriend(e, player))) {
+                    Vec3 pull = c.subtract(e.position()).normalize().scale(0.35);
+                    e.push(pull.x, pull.y * 0.6 + 0.05, pull.z);
+                    e.hurtMarked = true;
+                    if (pulse % 3 == 2) {
+                        e.invulnerableTime = 0;
+                        e.hurtServer(level, level.damageSources().indirectMagic(player, player), damage * 0.15F);
+                    }
+                }
+                if (pulse == 11) {
+                    Fx3D.clearCore(level, player.getUUID());
+                    level.sendParticles(ModParticles.SHOCKWAVE.value(), c.x, c.y, c.z, 1, 0, 0, 0, 0);
+                    level.playSound(null, c.x, c.y, c.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.0F, 1.6F);
+                }
+            });
+        }
+    }
+
     /** Guarda lo que el jugador tejió en la pantalla (lo valida: solo hechizos que conoce, sin repetir). */
     static void save(ServerPlayer player, int slot, List<Integer> ordinals) {
         if (slot < 0 || slot >= SLOTS || ordinals.size() > MAX_PARTS) return;
         List<MagicState.Spell> parts = new ArrayList<>();
+        List<Element> elements = new ArrayList<>();
         for (int o : ordinals) {
+            if (o >= ELEMENT_OFFSET && o < ELEMENT_OFFSET + Element.values().length) {
+                Element e = Element.values()[o - ELEMENT_OFFSET];
+                if (elements.contains(e) || !Magic.state(player).knows(e) && !player.isCreative()) return;
+                elements.add(e);
+                continue;
+            }
             if (o < 0 || o >= MagicState.Spell.values().length) return;
             MagicState.Spell spell = MagicState.Spell.values()[o];
             if (parts.contains(spell) || !Magic.knows(player, spell)) return;
             parts.add(spell);
         }
-        if (parts.size() == 1) return;
-        Magic.setState(player, Magic.state(player).withWoven(slot, parts));
-        if (!parts.isEmpty()) {
-            player.sendOverlayMessage(Component.translatable("message.draxatomic.weave_saved", name(parts)).withStyle(ChatFormatting.LIGHT_PURPLE));
+        if (parts.size() + elements.size() == 1) return;
+        Magic.setState(player, Magic.state(player).withWoven(slot, parts, elements));
+        if (parts.size() + elements.size() > 0) {
+            player.sendOverlayMessage(Component.translatable("message.draxatomic.weave_saved", name(parts, elements)).withStyle(ChatFormatting.LIGHT_PURPLE));
         }
     }
 }

@@ -1,0 +1,23 @@
+{
+  "parent": "draxatomic:first_grimoire",
+  "display": {
+    "icon": {
+      "id": "draxatomic:grimoire_elemental"
+    },
+    "title": {
+      "translate": "advancement.draxatomic.first_element"
+    },
+    "description": {
+      "translate": "advancement.draxatomic.first_element.desc"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

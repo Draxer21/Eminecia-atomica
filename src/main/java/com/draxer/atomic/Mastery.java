@@ -55,6 +55,11 @@ public final class Mastery {
         return 1.0F + 0.03F * level + (level >= 5 ? 0.05F : 0) + (level >= 10 ? 0.10F : 0);
     }
 
+    public static int level(Player player, Element element) {
+        if (Magic.state(player).affinity() == element.ordinal() && Magic.state(player).masteryXp(element) < xpFor(COMBO_LEVEL)) return COMBO_LEVEL;
+        return level(Magic.state(player).masteryXp(element));
+    }
+
     public static float costFactor(Player player, MagicState.Spell spell) {
         return costFactor(level(player, spell));
     }
@@ -77,8 +82,19 @@ public final class Mastery {
      * golpear muchas veces seguidas al mismo objetivo rinde cada vez menos.
      */
     public static void gain(ServerPlayer player, MagicState.Spell spell, float amount, Entity target) {
-        if (amount <= 0 || player.isCreative() || !Magic.state(player).knows(spell) && !spell.blood()) return;
-        String key = player.getUUID() + "/" + spell.id();
+        if (!Magic.state(player).knows(spell) && !spell.blood()) return;
+        gain(player, spell.id(), Component.translatable("spell.draxatomic." + spell.id()), amount, target);
+    }
+
+    /** Experiencia de maestría de un elemento (al tejerlo y golpear con él). */
+    public static void gain(ServerPlayer player, Element element, float amount, Entity target) {
+        if (!Magic.state(player).knows(element)) return;
+        gain(player, element.key(), Component.translatable("element.draxatomic." + element.id()), amount, target);
+    }
+
+    private static void gain(ServerPlayer player, String id, Component name, float amount, Entity target) {
+        if (amount <= 0 || player.isCreative()) return;
+        String key = player.getUUID() + "/" + id;
         if (target != null) {
             Object[] streak = STREAKS.get(key);
             UUID id = target.getUUID();
@@ -100,23 +116,31 @@ public final class Mastery {
         int xp = Math.min(room, Math.round(amount * AtomicConfig.masteryMultiplier()));
         if (xp <= 0) return;
         w.gained()[0] += xp;
-        add(player, spell, xp);
+        add(player, id, name, xp);
     }
 
     /** Experiencia directa (grimorios repetidos, entrenamientos): sin tope por minuto. */
     public static void add(ServerPlayer player, MagicState.Spell spell, int xp) {
+        add(player, spell.id(), Component.translatable("spell.draxatomic." + spell.id()), xp);
+    }
+
+    public static void add(ServerPlayer player, Element element, int xp) {
+        add(player, element.key(), Component.translatable("element.draxatomic." + element.id()), xp);
+    }
+
+    private static void add(ServerPlayer player, String id, Component name, int xp) {
         MagicState s = Magic.state(player);
-        int before = s.masteryXp(spell);
+        int before = s.mastery().getOrDefault(id, 0);
         int cap = xpFor(MAX_LEVEL);
         if (before >= cap) return;
         int after = Math.min(cap, before + xp);
-        Magic.setState(player, s.withMastery(spell, after));
+        Magic.setState(player, s.withMastery(id, after));
         int from = level(before);
         int to = level(after);
         if (to > from) {
             boolean milestone = to == 5 || to == 10;
             player.sendSystemMessage(Component.translatable(milestone ? "message.draxatomic.mastery_milestone" : "message.draxatomic.mastery_up",
-                    Component.translatable("spell.draxatomic." + spell.id()), to)
+                    name, to)
                     .withStyle(milestone ? ChatFormatting.GOLD : ChatFormatting.LIGHT_PURPLE));
             player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
                     milestone ? SoundEvents.UI_TOAST_CHALLENGE_COMPLETE : SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.6F, 1.3F);

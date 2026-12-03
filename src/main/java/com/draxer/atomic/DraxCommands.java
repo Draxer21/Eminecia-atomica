@@ -162,9 +162,15 @@ public final class DraxCommands {
                                 st = st.learn(spell);
                                 if (st.masteryXp(spell) < Mastery.xpFor(Mastery.COMBO_LEVEL)) st = st.withMastery(spell, Mastery.xpFor(Mastery.COMBO_LEVEL));
                             }
-                            // Un ejemplo de tejido de cuatro piezas, ya elegido.
+                            // Todos los elementos con maestría 3.
+                            for (Element e : Element.values()) {
+                                st = st.withElement(e);
+                                if (st.masteryXp(e) < Mastery.xpFor(Mastery.COMBO_LEVEL)) st = st.withMastery(e.key(), Mastery.xpFor(Mastery.COMBO_LEVEL));
+                            }
+                            // Ejemplos: uno de cuatro piezas (ya elegido) y uno elemental con reacción (agujero negro).
                             st = st.withWoven(0, java.util.List.of(MagicState.Spell.PROJECTION, MagicState.Spell.OVERLOAD,
                                     MagicState.Spell.SHADOW_MODE, MagicState.Spell.BLOOD_DRAIN));
+                            st = st.withWoven(1, java.util.List.of(MagicState.Spell.PROJECTION), java.util.List.of(Element.VOID, Element.GRAVITY));
                             Magic.setState(player, st.withSpell(MagicState.Spell.PROJECTION.ordinal()).withWeave(0));
                             for (net.minecraft.world.item.Item item : Grimoires.all()) player.getInventory().add(new net.minecraft.world.item.ItemStack(item));
                             return 1;

@@ -159,6 +159,17 @@ public final class SelfTest {
             if (SpellWeaver.form(List.of(MagicState.Spell.OVERLOAD, MagicState.Spell.AWAKENING)) != SpellWeaver.Form.NOVA) problems.add("estallido");
             if (!(SpellWeaver.chance(2, 3, 0) > 0.9F) || !(SpellWeaver.chance(6, 3, 0) < 0.2F) || !(SpellWeaver.chance(2, 0, 0) < 0.3F)) problems.add("probabilidad");
             if (SpellWeaver.capacity(10) != SpellWeaver.MAX_PARTS || SpellWeaver.capacity(2) != 1) problems.add("capacidad");
+            // Elementos: reacciones, debilidades y guardado de tejidos con elementos.
+            if (ElementalMagic.reactions(List.of(Element.VOID, Element.GRAVITY)).size() != 1) problems.add("agujero negro");
+            if (ElementalMagic.reactions(List.of(Element.FIRE, Element.WATER, Element.WIND)).size() != 2) problems.add("reacciones");
+            for (Element e : Element.values()) {
+                if (Element.byId(e.id()) != e) problems.add("elemento " + e.id());
+            }
+            MagicState elementState = MagicState.EMPTY.withAffinity(Element.FIRE).withElement(Element.WATER)
+                    .withWoven(1, List.of(MagicState.Spell.PROJECTION), List.of(Element.FIRE, Element.WATER));
+            if (!elementState.knows(Element.FIRE) || !elementState.knows(Element.WATER) || elementState.knows(Element.VOID)
+                    || elementState.wovenElements(1).size() != 2 || elementState.woven(1).size() != 1) problems.add("estado elemental");
+            LOG.info("DRAXTEST element name={}", SpellWeaver.name(List.of(MagicState.Spell.PROJECTION), List.of(Element.FIRE, Element.WATER)).getString());
             String name = SpellWeaver.name(big).getString();
             if (name.isEmpty()) problems.add("nombre");
             LOG.info("DRAXTEST weave name={}", name);

@@ -1,0 +1,23 @@
+{
+  "parent": "draxatomic:first_combo",
+  "display": {
+    "icon": {
+      "id": "draxatomic:grimoire_void_element"
+    },
+    "title": {
+      "translate": "advancement.draxatomic.first_reaction"
+    },
+    "description": {
+      "translate": "advancement.draxatomic.first_reaction.desc"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

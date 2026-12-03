@@ -104,10 +104,20 @@ public final class Magic {
         List<Integer> woven = new ArrayList<>();
         for (int slot = 0; slot < SpellWeaver.SLOTS; slot++) {
             List<MagicState.Spell> parts = s.woven(slot);
-            woven.add(parts.size());
+            List<Element> elements = s.wovenElements(slot);
+            woven.add(parts.size() + elements.size());
             for (MagicState.Spell part : parts) woven.add(part.ordinal());
+            for (Element e : elements) woven.add(SpellWeaver.ELEMENT_OFFSET + e.ordinal());
         }
         PacketDistributor.sendToPlayer(player, new MagicPayloads.Knowledge(s.stability(), s.weave(), mastery, woven));
+        int known = 0;
+        List<Integer> elementMastery = new ArrayList<>();
+        for (Element e : Element.values()) {
+            boolean knowsIt = s.knows(e) || player.isCreative();
+            if (knowsIt) known |= e.bit();
+            elementMastery.add(knowsIt ? Math.max(s.masteryXp(e), s.affinity() == e.ordinal() ? Mastery.xpFor(Mastery.COMBO_LEVEL) : 0) : -1);
+        }
+        PacketDistributor.sendToPlayer(player, new MagicPayloads.Elements(known, s.affinity(), elementMastery));
     }
 
     // ---------------------------------------------------------------- multiplicadores
@@ -297,7 +307,7 @@ public final class Magic {
                 int at = s.weave() >= 0 ? spells + s.weave() : s.spell();
                 for (int i = 0; i < total; i++) {
                     at = Math.floorMod(at + step, total);
-                    if (at < spells ? knows(player, MagicState.Spell.values()[at]) : s.woven(at - spells).size() >= 2) break;
+                    if (at < spells ? knows(player, MagicState.Spell.values()[at]) : s.wovenSize(at - spells) >= 2) break;
                 }
                 if (at < spells) {
                     MagicState.Spell spell = MagicState.Spell.values()[at];
@@ -306,15 +316,16 @@ public final class Magic {
                     player.sendOverlayMessage(spellLine(player, spell));
                 } else {
                     int slot = at - spells;
-                    if (s.woven(slot).size() < 2) return;
+                    if (s.wovenSize(slot) < 2) return;
                     set(player, s.withWeave(slot));
-                    player.sendOverlayMessage(Component.literal("✧ ").append(SpellWeaver.name(s.woven(slot)))
-                            .append(Component.literal(" · " + SpellWeaver.cost(player, s.woven(slot)))).withStyle(ChatFormatting.LIGHT_PURPLE));
+                    player.sendOverlayMessage(Component.literal("✧ ").append(SpellWeaver.name(s.woven(slot), s.wovenElements(slot)))
+                            .append(Component.literal(" · " + SpellWeaver.cost(player, s.woven(slot), s.wovenElements(slot))))
+                            .withStyle(ChatFormatting.LIGHT_PURPLE));
                 }
             }
             case MagicPayloads.SELECT -> {
                 if (arg >= 100) {
-                    if (s.woven(arg - 100).size() >= 2) set(player, s.withWeave(arg - 100));
+                    if (s.wovenSize(arg - 100) >= 2) set(player, s.withWeave(arg - 100));
                 } else {
                     set(player, s.withSpell(MagicState.Spell.of(arg).ordinal()));
                 }

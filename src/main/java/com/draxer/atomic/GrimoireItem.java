@@ -31,7 +31,7 @@ import net.minecraft.world.level.Level;
  */
 public final class GrimoireItem extends Item {
     public enum Rarity {
-        ANY(120), COMMON(150), RARE(400), FORBIDDEN(600);
+        ANY(120), COMMON(150), RARE(400), FORBIDDEN(600), ELEMENT(200);
 
         /** Maestría que da si ya no queda nada por aprender. */
         final int masteryValue;
@@ -43,6 +43,8 @@ public final class GrimoireItem extends Item {
 
     private final MagicState.School school;
     private final Rarity rarity;
+    /** Grimorios elementales: el elemento que enseña (null = uno al azar que no conozcas). */
+    private final Element element;
 
     /** El grimorio original, sin escuela. */
     public GrimoireItem(Properties properties) {
@@ -53,6 +55,19 @@ public final class GrimoireItem extends Item {
         super(properties);
         this.school = school;
         this.rarity = rarity;
+        this.element = null;
+    }
+
+    /** Grimorio elemental. */
+    public GrimoireItem(Properties properties, Element element) {
+        super(properties);
+        this.school = null;
+        this.rarity = Rarity.ELEMENT;
+        this.element = element;
+    }
+
+    public Element element() {
+        return element;
     }
 
     public MagicState.School school() {
@@ -72,7 +87,7 @@ public final class GrimoireItem extends Item {
                     case ANY -> true;
                     case COMMON -> spell.tier() == MagicState.Tier.BASIC;
                     case RARE -> spell.tier() == MagicState.Tier.ADVANCED;
-                    case FORBIDDEN -> false;
+                    case FORBIDDEN, ELEMENT -> false;
                 })
                 .toList();
     }
@@ -90,6 +105,7 @@ public final class GrimoireItem extends Item {
 
     /** Lee el grimorio. Devuelve false si no sirvió de nada (y no se gasta). */
     boolean read(ServerPlayer reader) {
+        if (rarity == Rarity.ELEMENT) return readElement(reader);
         if (rarity == Rarity.FORBIDDEN) {
             // Saber prohibido: el tejido de hechizos se vuelve más estable.
             MagicState st = Magic.state(reader);
@@ -120,6 +136,37 @@ public final class GrimoireItem extends Item {
         return toMastery(reader, pool);
     }
 
+    /** Grimorio elemental: enseña su elemento (o uno al azar); si ya lo sabes, da maestría en él. */
+    private boolean readElement(ServerPlayer reader) {
+        MagicState st = Magic.state(reader);
+        Element learn = element;
+        if (learn == null) {
+            var unknown = Arrays.stream(Element.values()).filter(e -> !st.knows(e)).toList();
+            if (unknown.isEmpty()) {
+                var known = Arrays.stream(Element.values()).filter(e -> Mastery.level(reader, e) < Mastery.MAX_LEVEL).toList();
+                if (known.isEmpty()) return false;
+                Element e = known.get(reader.getRandom().nextInt(known.size()));
+                Mastery.add(reader, e, rarity.masteryValue);
+                return true;
+            }
+            learn = unknown.get(reader.getRandom().nextInt(unknown.size()));
+        }
+        if (st.knows(learn)) {
+            if (Mastery.level(reader, learn) >= Mastery.MAX_LEVEL) {
+                reader.sendOverlayMessage(Component.translatable("message.draxatomic.grimoire_nothing").withStyle(ChatFormatting.GRAY));
+                return false;
+            }
+            Mastery.add(reader, learn, rarity.masteryValue);
+            reader.sendSystemMessage(Component.translatable("message.draxatomic.grimoire_mastery", rarity.masteryValue).withStyle(ChatFormatting.LIGHT_PURPLE));
+            return true;
+        }
+        Magic.setState(reader, st.withElement(learn));
+        reader.sendSystemMessage(Component.translatable("message.draxatomic.element_learned",
+                Component.translatable("element.draxatomic." + learn.id()).withColor(learn.color())).withStyle(ChatFormatting.GRAY));
+        Achievements.grant(reader, "first_element");
+        return true;
+    }
+
     /** Grimorio repetido: su conocimiento se reparte como maestría. */
     private boolean toMastery(ServerPlayer reader, List<MagicState.Spell> pool) {
         var known = pool.stream().filter(s -> Magic.knows(reader, s) && Mastery.level(reader, s) < Mastery.MAX_LEVEL).toList();
@@ -139,6 +186,9 @@ public final class GrimoireItem extends Item {
                                 Consumer<Component> tooltip, TooltipFlag flag) {
         if (school != null) {
             tooltip.accept(Component.translatable("school.draxatomic." + school.id()).withColor(school.color()));
+        }
+        if (element != null) {
+            tooltip.accept(Component.translatable("element.draxatomic." + element.id()).withColor(element.color()));
         }
         tooltip.accept(Component.translatable("tooltip.draxatomic.grimoire." + rarity.name().toLowerCase()).withStyle(ChatFormatting.GRAY));
     }
