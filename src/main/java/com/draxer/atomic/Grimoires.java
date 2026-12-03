@@ -55,6 +55,7 @@ public final class Grimoires {
 
     static {
         for (Element element : Element.values()) {
+            if (element.fused()) continue;
             ELEMENTAL.put(element, DraxAtomic.ITEMS.registerItem("grimoire_" + element.id() + "_element",
                     properties -> new GrimoireItem(properties.stacksTo(16).rarity(net.minecraft.world.item.Rarity.RARE), element)));
         }
@@ -99,7 +100,7 @@ public final class Grimoires {
         }
         list.add(FORBIDDEN.value());
         list.add(ELEMENTAL_RANDOM.value());
-        for (Element element : Element.values()) list.add(elemental(element));
+        for (Element element : Element.values()) if (!element.fused()) list.add(elemental(element));
         return list;
     }
 

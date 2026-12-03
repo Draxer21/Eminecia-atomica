@@ -217,7 +217,7 @@ public final class SpellWeaver {
     static int cost(ServerPlayer player, List<MagicState.Spell> parts, List<Element> elements) {
         float total = 0;
         for (MagicState.Spell s : parts) total += Magic.cost(player, baseCost(s)) * Mastery.costFactor(player, s);
-        for (Element e : elements) total += Magic.cost(player, Element.COST) * Mastery.costFactor(Mastery.level(player, e));
+        for (Element e : elements) total += Magic.cost(player, e.cost()) * Mastery.costFactor(Mastery.level(player, e));
         if (parts.contains(MagicState.Spell.CONCEAL)) total *= 0.9F;
         return Math.max(1, Math.round(total * costMultiplier(parts.size() + elements.size())));
     }
@@ -289,6 +289,7 @@ public final class SpellWeaver {
         });
         Achievements.grant(player, "first_combo");
         if (!p.reactions.isEmpty()) Achievements.grant(player, "first_reaction");
+        fusions(player, elements);
         for (MagicState.Spell s : parts) Mastery.gain(player, s, 3, null);
         for (Element e : elements) Mastery.gain(player, e, 3, null);
     }
@@ -657,6 +658,35 @@ public final class SpellWeaver {
 
     static void forget(UUID player) {
         WARDS.remove(player);
+        HINTED.removeIf(k -> k.startsWith(player + "/"));
+    }
+
+    private static final java.util.Set<String> HINTED = new java.util.HashSet<>();
+
+    /** Fusión elemental: tejer juntos los dos elementos de una fusión, con maestría 5 en ambos, la descubre. */
+    private static void fusions(ServerPlayer player, List<Element> elements) {
+        for (Element f : Element.values()) {
+            if (!f.fused() || !elements.contains(f.fusionA()) || !elements.contains(f.fusionB())) continue;
+            MagicState st = Magic.state(player);
+            if (st.knows(f)) continue;
+            boolean ready = player.isCreative() || Mastery.level(player, f.fusionA()) >= Element.FUSION_LEVEL
+                    && Mastery.level(player, f.fusionB()) >= Element.FUSION_LEVEL;
+            Component a = Component.translatable("element.draxatomic." + f.fusionA().id());
+            Component b = Component.translatable("element.draxatomic." + f.fusionB().id());
+            if (!ready) {
+                if (HINTED.add(player.getUUID() + "/" + f.id())) {
+                    player.sendSystemMessage(Component.translatable("message.draxatomic.fusion_hint", a, b, Element.FUSION_LEVEL)
+                            .withStyle(ChatFormatting.DARK_AQUA, ChatFormatting.ITALIC));
+                }
+                continue;
+            }
+            Magic.setState(player, st.withElement(f));
+            player.sendSystemMessage(Component.translatable("message.draxatomic.fusion_discovered",
+                    Component.translatable("element.draxatomic." + f.id()).withColor(f.color()).withStyle(ChatFormatting.BOLD), a, b)
+                    .withStyle(ChatFormatting.LIGHT_PURPLE));
+            player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 0.7F, 1.2F);
+            Achievements.grant(player, "first_fusion");
+        }
     }
 
     /** Un lodazal o pantano que ralentiza (reacción de tierra + agua). */

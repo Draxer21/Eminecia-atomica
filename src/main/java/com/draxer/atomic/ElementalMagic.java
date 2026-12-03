@@ -57,7 +57,17 @@ public final class ElementalMagic {
         /** Éter + luz: resplandor que te cura a ti y a tus aliados y quema a los no-muertos. */
         RADIANCE("radiance", Element.AETHER, Element.LIGHT),
         /** Éter + rayo: plasma que quema y salta a todo lo cercano. */
-        PLASMA("plasma", Element.AETHER, Element.LIGHTNING);
+        PLASMA("plasma", Element.AETHER, Element.LIGHTNING),
+        /** Hielo + fuego: choque térmico, todo se resquebraja. */
+        THERMAL_SHOCK("thermal_shock", Element.ICE, Element.FIRE),
+        /** Naturaleza + veneno: espinas venenosas alrededor. */
+        VENOM_THORNS("venom_thorns", Element.NATURE, Element.POISON),
+        /** Metal + gravedad: lluvia de cuchillas desde el cielo. */
+        BLADE_RAIN("blade_rain", Element.METAL, Element.GRAVITY),
+        /** Sonido + viento: un grito que empuja todo lejos. */
+        SHOUT("shout", Element.SOUND, Element.WIND),
+        /** Tiempo + vacío: estasis, los enemigos quedan detenidos en el tiempo. */
+        STASIS("stasis", Element.TIME, Element.VOID);
 
         private final String id;
         private final Element a;
@@ -94,6 +104,10 @@ public final class ElementalMagic {
 
     // ================================================================ debilidades
 
+    private static String id(LivingEntity e) {
+        return BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString();
+    }
+
     static boolean vampiric(LivingEntity e) {
         return e instanceof VampireEntity || e instanceof BloodLordEntity
                 || e instanceof BeastEntity b && (b.beast() == BeastEntity.Beast.BLOOD_HOUND || b.beast() == BeastEntity.Beast.BLOOD_BAT);
@@ -121,6 +135,14 @@ public final class ElementalMagic {
             // Los espectros se alimentan de magia pura; el vacío no la soporta.
             case AETHER -> e instanceof BeastEntity b && b.beast() == BeastEntity.Beast.MANA_WRAITH ? 0.0F
                     : e instanceof RoundsKnightEntity k && k.rank() == RoundsKnightEntity.Rank.VOID ? 1.75F : 1.1F;
+            // Fusiones: más fuertes de base (son dos elementos en una pieza).
+            case ICE -> e.fireImmune() ? 1.75F : !e.canFreeze() || id(e).equals("minecraft:stray") || id(e).equals("minecraft:snow_golem")
+                    || id(e).equals("minecraft:polar_bear") ? 0.25F : 1.2F;
+            case NATURE -> undead || vamp ? 1.5F : 1.2F;
+            case METAL -> id(e).equals("minecraft:iron_golem") ? 0.5F : 1.2F + Math.min(0.6F, e.getArmorValue() * 0.03F);
+            case SOUND -> id(e).equals("minecraft:warden") ? 0.0F : 1.2F;
+            case TIME -> 1.2F;
+            case CHAOS -> 0.5F + e.getRandom().nextFloat() * 1.6F;
         };
     }
 
@@ -171,6 +193,41 @@ public final class ElementalMagic {
                     if (!e.onGround()) e.push(0, -1.2, 0);
                     e.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, t / 3, 3));
                     e.hurtMarked = true;
+                }
+                case ICE -> {
+                    e.setTicksFrozen(Math.max(e.getTicksFrozen(), e.getTicksRequiredToFreeze() + t));
+                    e.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, t / 2, 4));
+                    level.sendParticles(ParticleTypes.SNOWFLAKE, e.getX(), e.getY() + 1, e.getZ(), 12, 0.3, 0.5, 0.3, 0.02);
+                }
+                case NATURE -> {
+                    e.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 40, 5));
+                    player.heal(1.0F);
+                    level.sendParticles(ParticleTypes.COMPOSTER, e.getX(), e.getY() + 0.2, e.getZ(), 10, 0.4, 0.2, 0.4, 0);
+                }
+                case METAL -> {
+                    Vec3 pull = player.position().subtract(e.position()).normalize().scale(0.5);
+                    e.push(pull.x, 0.1, pull.z);
+                    e.hurtMarked = true;
+                }
+                case SOUND -> {
+                    e.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 20, 6));
+                    e.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 80, 0));
+                    level.sendParticles(ParticleTypes.NOTE, e.getX(), e.getY() + e.getBbHeight() + 0.3, e.getZ(), 5, 0.4, 0.2, 0.4, 1);
+                    level.playSound(null, e.getX(), e.getY(), e.getZ(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.0F, 1.4F);
+                }
+                case TIME -> {
+                    e.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, t, 8));
+                    e.addEffect(new MobEffectInstance(MobEffects.MINING_FATIGUE, t, 2));
+                    player.addEffect(new MobEffectInstance(MobEffects.SPEED, 60, 1, false, false));
+                    player.addEffect(new MobEffectInstance(MobEffects.HASTE, 60, 1, false, false));
+                    level.sendParticles(ParticleTypes.ENCHANT, e.getX(), e.getY() + 1, e.getZ(), 20, 0.4, 0.6, 0.4, 0.5);
+                }
+                case CHAOS -> {
+                    // Un elemento base al azar.
+                    Element[] base = java.util.Arrays.stream(Element.values()).filter(x -> !x.fused()).toArray(Element[]::new);
+                    Element pick = base[e.getRandom().nextInt(base.length)];
+                    if (pick != Element.LIGHTNING) onHit(level, player, e, java.util.EnumSet.of(pick), damage, persist);
+                    level.sendParticles(ParticleTypes.WITCH, e.getX(), e.getY() + 1, e.getZ(), 12, 0.4, 0.5, 0.4, 0.05);
                 }
                 case AETHER -> {
                     // Disipa los efectos buenos del enemigo y devuelve parte del poder.
@@ -280,6 +337,53 @@ public final class ElementalMagic {
                         else if (BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(e.getType()).is(EntityTypeTags.UNDEAD) || vampiric(e)) hurt(level, player, e, damage * 0.6F);
                     }
                 }
+                case THERMAL_SHOCK -> {
+                    Fx3D.shards(level, at.add(0, 1, 0), 10, 3.0, 20);
+                    level.sendParticles(ParticleTypes.SNOWFLAKE, at.x, at.y + 1, at.z, 50, 2.0, 1.0, 2.0, 0.1);
+                    level.sendParticles(ParticleTypes.CLOUD, at.x, at.y + 1, at.z, 30, 2.0, 1.0, 2.0, 0.05);
+                    level.playSound(null, at.x, at.y, at.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.6F, 0.6F);
+                    area(level, player, at, 4.0, e -> hurt(level, player, e, damage * 0.8F));
+                }
+                case VENOM_THORNS -> {
+                    level.sendParticles(ParticleTypes.COMPOSTER, at.x, at.y + 0.3, at.z, 50, 3.0, 0.2, 3.0, 0);
+                    level.playSound(null, at.x, at.y, at.z, SoundEvents.SWEET_BERRY_BUSH_PLACE, SoundSource.PLAYERS, 1.5F, 0.8F);
+                    area(level, player, at, 5.0, e -> {
+                        hurt(level, player, e, damage * 0.3F);
+                        e.addEffect(new MobEffectInstance(MobEffects.POISON, 120, 2));
+                        e.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 80, 3));
+                    });
+                }
+                case BLADE_RAIN -> {
+                    for (int i = 0; i < 6; i++) {
+                        double ang = i * Math.PI / 3;
+                        Vec3 p = at.add(Math.cos(ang) * 2.5, 0, Math.sin(ang) * 2.5);
+                        Fx3D.lance(level, p.add(0, 14, 0), p, "minecraft:iron_sword");
+                    }
+                    level.playSound(null, at.x, at.y, at.z, SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 1.2F, 1.4F);
+                    area(level, player, at, 4.5, e -> hurt(level, player, e, damage * 0.6F));
+                }
+                case SHOUT -> {
+                    Fx3D.ring(level, at.add(0, 1, 0), 6.0, 20, 12);
+                    level.sendParticles(ParticleTypes.NOTE, at.x, at.y + 1, at.z, 20, 3.0, 1.0, 3.0, 1);
+                    level.playSound(null, at.x, at.y, at.z, SoundEvents.WARDEN_ROAR, SoundSource.PLAYERS, 1.2F, 1.4F);
+                    area(level, player, at, 6.0, e -> {
+                        hurt(level, player, e, damage * 0.3F);
+                        Vec3 push = e.position().subtract(at).multiply(1, 0, 1).normalize().scale(2.2);
+                        e.push(push.x, 0.6, push.z);
+                        e.hurtMarked = true;
+                    });
+                }
+                case STASIS -> {
+                    level.sendParticles(ParticleTypes.ENCHANT, at.x, at.y + 1, at.z, 80, 3.0, 1.5, 3.0, 1.0);
+                    level.playSound(null, at.x, at.y, at.z, SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 1.5F, 0.5F);
+                    area(level, player, at, 5.0, e -> {
+                        e.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 80, 9));
+                        e.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 80, 2));
+                        e.addEffect(new MobEffectInstance(MobEffects.GLOWING, 80, 0));
+                        e.setDeltaMovement(Vec3.ZERO);
+                        e.hurtMarked = true;
+                    });
+                }
                 case PLASMA -> {
                     level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y + 1, at.z, 60, 2.0, 1.0, 2.0, 0.3);
                     level.sendParticles(ModParticles.LIGHT_SHARD.value(), at.x, at.y + 1, at.z, 30, 2.0, 1.0, 2.0, 0.1);
@@ -323,6 +427,12 @@ public final class ElementalMagic {
             case VOID -> ParticleTypes.REVERSE_PORTAL;
             case GRAVITY -> new DustParticleOptions(0xC050C0, 1.2F);
             case AETHER -> ModParticles.LIGHT_SHARD.value();
+            case ICE -> ParticleTypes.SNOWFLAKE;
+            case NATURE -> ParticleTypes.COMPOSTER;
+            case METAL -> new DustParticleOptions(0xB8C0C8, 1.1F);
+            case SOUND -> ParticleTypes.NOTE;
+            case TIME -> ParticleTypes.ENCHANT;
+            case CHAOS -> ParticleTypes.WITCH;
         };
     }
 }

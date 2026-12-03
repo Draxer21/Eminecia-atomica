@@ -141,9 +141,9 @@ public final class GrimoireItem extends Item {
         MagicState st = Magic.state(reader);
         Element learn = element;
         if (learn == null) {
-            var unknown = Arrays.stream(Element.values()).filter(e -> !st.knows(e)).toList();
+            var unknown = Arrays.stream(Element.values()).filter(e -> !e.fused() && !st.knows(e)).toList();
             if (unknown.isEmpty()) {
-                var known = Arrays.stream(Element.values()).filter(e -> Mastery.level(reader, e) < Mastery.MAX_LEVEL).toList();
+                var known = Arrays.stream(Element.values()).filter(e -> st.knows(e) && Mastery.level(reader, e) < Mastery.MAX_LEVEL).toList();
                 if (known.isEmpty()) return false;
                 Element e = known.get(reader.getRandom().nextInt(known.size()));
                 Mastery.add(reader, e, rarity.masteryValue);

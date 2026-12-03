@@ -164,6 +164,7 @@ public final class DraxCommands {
                             }
                             // Todos los elementos con maestría 3.
                             for (Element e : Element.values()) {
+                                if (e.fused()) continue;
                                 st = st.withElement(e);
                                 if (st.masteryXp(e) < Mastery.xpFor(Mastery.COMBO_LEVEL)) st = st.withMastery(e.key(), Mastery.xpFor(Mastery.COMBO_LEVEL));
                             }

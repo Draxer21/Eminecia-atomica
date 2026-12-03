@@ -164,6 +164,16 @@ public final class SelfTest {
             if (ElementalMagic.reactions(List.of(Element.FIRE, Element.WATER, Element.WIND)).size() != 2) problems.add("reacciones");
             for (Element e : Element.values()) {
                 if (Element.byId(e.id()) != e) problems.add("elemento " + e.id());
+                if (e.fused() && (e.fusionA().fused() || e.fusionB().fused() || e.fusionA() == e.fusionB())) problems.add("fusión " + e.id());
+            }
+            java.util.Set<String> pairs = new java.util.HashSet<>();
+            for (Element e : Element.values()) {
+                if (e.fused() && !pairs.add(e.fusionA().id() + "+" + e.fusionB().id())) problems.add("fusión repetida " + e.id());
+            }
+            for (ElementalMagic.Reaction r : ElementalMagic.Reaction.values()) {
+                for (Element e : Element.values()) {
+                    if (e.fused() && java.util.Set.of(e.fusionA(), e.fusionB()).equals(java.util.Set.of(r.a(), r.b()))) problems.add("reacción y fusión iguales " + r.id());
+                }
             }
             MagicState elementState = MagicState.EMPTY.withAffinity(Element.FIRE).withElement(Element.WATER)
                     .withWoven(1, List.of(MagicState.Spell.PROJECTION), List.of(Element.FIRE, Element.WATER));

@@ -72,7 +72,7 @@ public final class WeaveScreen extends Screen {
     /** Alto de las filas de la lista: se aprieta si no caben. */
     private int listRow() {
         int n = elementsTab ? Element.values().length : MagicState.Spell.values().length;
-        return Math.max(10, Math.min(12, (this.height - TOP - 6) / n));
+        return Math.max(9, Math.min(12, (this.height - TOP - 6) / n));
     }
 
     private int buttonsY() {
@@ -280,7 +280,7 @@ public final class WeaveScreen extends Screen {
             for (Element e : draftElements) {
                 int lvl = Mastery.level(els.masteryXp(e));
                 min = Math.min(min, lvl);
-                cost += Element.COST * Mastery.costFactor(lvl);
+                cost += e.cost() * Mastery.costFactor(lvl);
             }
             cost *= SpellWeaver.costMultiplier(pieces());
             int cap = SpellWeaver.capacity(min);
@@ -369,7 +369,18 @@ public final class WeaveScreen extends Screen {
                 tip.add(Component.translatable("element.draxatomic." + e.id()).withColor(e.color()));
                 tip.add(Component.translatable("element.draxatomic." + e.id() + ".desc"));
                 if (e == affinity) tip.add(Component.translatable("gui.draxatomic.weave.affinity_tip"));
-                if (!known) tip.add(Component.translatable("gui.draxatomic.weave.learn_element"));
+                if (!known && e.fused()) {
+                    tip.add(Component.translatable("gui.draxatomic.weave.learn_fusion",
+                            Component.translatable("element.draxatomic." + e.fusionA().id()),
+                            Component.translatable("element.draxatomic." + e.fusionB().id()), Element.FUSION_LEVEL));
+                } else if (!known) {
+                    tip.add(Component.translatable("gui.draxatomic.weave.learn_element"));
+                }
+                if (known && e.fused()) {
+                    tip.add(Component.translatable("gui.draxatomic.weave.fusion_of",
+                            Component.translatable("element.draxatomic." + e.fusionA().id()),
+                            Component.translatable("element.draxatomic." + e.fusionB().id())));
+                }
             }
         }
     }
