@@ -388,9 +388,9 @@ public final class ElementalArts {
         if (imbue != null) set.add(imbue == Element.CHAOS ? randomBase(player) : imbue);
         if (awake != null) set.add(awake == Element.CHAOS ? randomBase(player) : awake);
         if (set.isEmpty()) return;
-        ElementalMagic.onHit(level, player, target, set, event.getNewDamage(), 0.7F);
+        ElementalMagic.onHit(level, player, target, set, event.getHealthDamage(), 0.7F);
         List<ElementalMagic.Reaction> reactions = ElementalMagic.reactions(set);
-        if (!reactions.isEmpty()) ElementalMagic.onImpact(level, player, target.position(), reactions, event.getNewDamage());
+        if (!reactions.isEmpty()) ElementalMagic.onImpact(level, player, target.position(), reactions, event.getHealthDamage());
         if (target instanceof Enemy) {
             if (imbue != null) Mastery.gain(player, imbue, 0.5F, target);
             if (awake != null && awake != imbue) Mastery.gain(player, awake, 0.5F, target);
