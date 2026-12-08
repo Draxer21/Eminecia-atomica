@@ -345,7 +345,7 @@ public final class Magic {
             case MagicPayloads.COMPRESS_START -> COMPRESSING.put(player.getUUID(), 0);
             case MagicPayloads.COMPRESS_STOP -> COMPRESSING.remove(player.getUUID());
             case MagicPayloads.BUY -> buy(player, MagicState.Upgrade.values()[Math.floorMod(arg, MagicState.Upgrade.values().length)]);
-            default -> {}
+            default -> ElementalArts.handle(player, action);
         }
     }
 

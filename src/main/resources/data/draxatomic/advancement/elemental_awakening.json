@@ -1,0 +1,23 @@
+{
+  "parent": "draxatomic:first_reaction",
+  "display": {
+    "icon": {
+      "id": "minecraft:nether_star"
+    },
+    "title": {
+      "translate": "advancement.draxatomic.elemental_awakening"
+    },
+    "description": {
+      "translate": "advancement.draxatomic.elemental_awakening.desc"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}
