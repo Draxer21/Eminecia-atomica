@@ -1,6 +1,6 @@
 # Drax Atomic
 
-Mod de NeoForge para Minecraft 26.2 (versión del mod 0.27.1).
+Mod de NeoForge para Minecraft 26.2 (versión del mod 0.29.0).
 
 ## Poder mágico
 
@@ -25,7 +25,7 @@ Soltar el Atomic antes de tiempo lo cancela sin gastar poder. Tú, tus mascotas,
 
 ## Magia
 
-Teclas (configurables en Controles → Drax Atomic: magia): **R** lanza el hechizo elegido, **Z** cambia de hechizo (Shift+Z al anterior), **V** (mantener) comprime poder, **K** abre el árbol de habilidades.
+Teclas (configurables en Controles → Drax Atomic: magia): **R** lanza el hechizo elegido, **Z** cambia de hechizo (Shift+Z al anterior), **V** (mantener) comprime poder, **K** abre el árbol de habilidades, **X** lanza el arte elemental (Shift+X cambia de elemento) y **C** imbuye el arma (Shift+C: despertar elemental).
 
 **Compresión:** mientras mantienes V, cada ~1,5 s se condensan 40 de poder en un nivel (máx. 3, o 5 con la maestría). El siguiente ataque (Látigo, Corte, Lluvia, cualquier Atomic, Proyección o Contraataque) sale con +60% por nivel; en los Atomic además agranda la esfera. Si no la usas, se disipa de a poco.
 
@@ -160,10 +160,33 @@ Las integrantes de la Shadow Garden ahora usan los nombres de las Siete Sombras:
 - Recetas nuevas: 4 esquirlas de quimera + amatista → cristal mágico; 3 colmillos + vial de sangre + oro → cáliz carmesí; 2 esencias de sombra + insignia + perla de ender → Sello de Diablos.
 - Opciones: `[monsters]` `enabled`, `chance`, `wraithChance`; `[cities]` `cultBaseSpacing`.
 
+## Usar los elementos (artes, imbuir, pasivas y despertar)
+Además de tejerse en el Telar, cada elemento que conoces se usa directo:
+
+- **Artes elementales (X).** Cada elemento tiene su propio ataque: Lanza de fuego (atraviesa y quema), Chorro (empuja y apaga el fuego), Púas de tierra (lanzan hacia arriba donde miras), Ráfaga (te impulsa y barre), Rayo encadenado, Paso sombra (teletransporte corto), Destello (ciega y cura a ti y a tus aliados), Látigo de slime (atrae al objetivo), Nube venenosa, Marchitar, Grieta del vacío, Pozo de gravedad (atrae y aplasta), Rayo de éter (ignora resistencias y devuelve poder), y las fusiones: Campo helado, Raíces, Esquirlas, Onda sónica, Detener el tiempo y Caos (un arte al azar). **Shift+X** cambia de elemento (empieza en tu afinidad). Cuestan 10 de poder (menos con maestría), escalan con la maestría del elemento, aplican debilidades y reacciones, y suben su maestría.
+- **Imbuir el arma (C).** Por 20 de poder, tus golpes cuerpo a cuerpo llevan el elemento elegido durante 30 s (+3 s por nivel de maestría): suman daño según las debilidades del enemigo y aplican el efecto del elemento (quemar, ralentizar, encadenar rayos…).
+- **Pasiva de afinidad (siempre activa).** Fuego: inmune al fuego. Agua: respirar bajo el agua y nadar rápido. Tierra: resistencia. Viento: velocidad y mitad de daño por caída. Rayo: prisa. Sombra: visión nocturna e invisible al agacharte en la oscuridad. Luz: regeneración bajo el sol. Slime: salto y sin daño por caída. Veneno y wither: inmune a su efecto. Vacío: menos daño mágico. Gravedad: sin daño por caída y caes lento agachado. Éter: más regeneración de poder. Desde maestría 5 la pasiva se hace más fuerte.
+- **Despertar elemental (Shift+C, maestría 10).** Por 50 de poder, 20 s de aura del elemento: daña a los enemigos cercanos cada segundo, tus golpes y artes llevan el elemento (artes a mitad de costo y +30 % de daño) y tienes su pasiva. Al terminar estalla en una explosión del elemento. Se recarga en 3 minutos.
+
+## Grimorios, maestría y telar de hechizos
+
+- **Se empieza sin hechizos.** Al entrar por primera vez recibes un grimorio común de una escuela al azar. Los mundos anteriores conservan todo lo aprendido. La pantalla K muestra bloqueados (⊘) los hechizos que aún no conoces y qué grimorio los enseña.
+- **Escuelas:** sombra (Paso sombra, Contraataque, Sigilo; avanzados: Convocatoria, Modo Shadow), slime (Plataforma, Forja, Armadura; avanzado: Vuelo) y maná (Proyección, Detección, Ocultamiento; avanzados: Despertar, Sobrecarga). La magia de sangre se sigue aprendiendo con la Sangre de Crimson.
+- **Grimorios:** comunes (hechizos básicos de su escuela), antiguos (avanzados) y el **Grimorio prohibido** (hace más estables los tejidos). Un grimorio que ya no tiene nada que enseñarte se convierte en maestría. Salen de los Niños del Culto (sombra), Poseídos, cultistas y espectros (maná), gólems de limo (slime), jefes (antiguos), la Quimera Alfa y el Caballero del Vacío (prohibido), la tienda Mitsugoshi (nivel 4) y misiones de Gamma, Alexia e Iris. El "Grimorio por descifrar" sigue saliendo de bibliotecas, mazmorras y al encantar libros.
+- **Maestría por hechizo** (10 niveles): cada nivel −2 % de costo y +3 % de potencia; los niveles 5 y 10 son hitos (−30 % y +45 % en total al 10). Se entrena solo con usos útiles (golpear enemigos, recorrer distancia, absorber daño, salvarte de una caída...), con un tope por minuto y menos experiencia si golpeas una y otra vez al mismo objetivo.
+- **Telar de hechizos** (pantalla K → «✧ Telar de hechizos»): junta 2, 3, 4... hasta 6 hechizos en uno nuevo y guárdalo en uno de 6 espacios; se elige con Z/X como cualquier hechizo y se lanza con R. El motor arma el hechizo con las piezas: la primera **forma** manda (Proyección → haz, Lanza de sangre → lanza, Paso sombra → embestida, Plataforma → zona, Contraataque → égida; sin forma, estallido) y el resto son **runas** que se apilan (Sobrecarga, Ímpetu, Emboscada, Multiplicidad, Rastreo, Impacto, Sed, Cielo, Silencio, Persistencia, Enjambre, Eco...). La **esencia** de cada escuela suma su efecto (sombra ciega, slime ralentiza, maná perfora, sangre marchita). El nombre se arma solo: «Haz de Sobrecarga, Multiplicidad y Sed».
+- **Elementos** (piezas del Telar, pestaña «Elementos»): fuego, agua, tierra, viento y rayo, más sombra, luz, slime, veneno, wither, vacío, gravedad y **éter** (energía pura: ignora resistencias, disipa los efectos buenos del enemigo y devuelve poder). Cada uno suma daño y su efecto al golpear (quema, ralentiza, enraíza, lanza por los aires, salta en cadena, ciega, marca, pega, envenena, marchita, debilita, aplasta). Al nacer recibes una **afinidad** al azar (+25 % de daño con ese elemento, maestría 3 de entrada); el resto se aprende con **grimorios elementales** (uno por elemento, que sueltan los enemigos de su naturaleza —blazes fuego, ahogados y guardianes agua, devastadores tierra, breezes viento, brujas veneno, esqueletos wither, endermans vacío, shulkers gravedad, espectros de maná y el Ender Dragon éter...— y los jefes; el Grimorio elemental al azar se vende en Mitsugoshi nivel 5).
+- **Fusiones elementales** (como un kekkei genkai): al tejer juntos los dos elementos de una fusión con maestría 5 en ambos, la descubres y queda como un elemento propio que ocupa **una sola pieza**: **Hielo** (agua + viento, congela), **Naturaleza** (tierra + luz, raíces que te curan), **Metal** (tierra + rayo, magnetismo y más daño a los acorazados), **Sonido** (viento + tierra, aturde), **Tiempo** (éter + gravedad, detiene al enemigo y te acelera) y **Caos** (éter + sombra, un elemento al azar en cada golpe). Tienen sus reacciones: Choque térmico (hielo + fuego), Espinas venenosas (naturaleza + veneno), Lluvia de cuchillas (metal + gravedad), Grito (sonido + viento) y Estasis (tiempo + vacío).
+- **Debilidades:** vampiros débiles a la luz y al fuego; no-muertos a la luz e inmunes al wither; voladores débiles al viento y la gravedad; los inmunes al fuego lo resisten; las bestias de sombra no sienten la sombra; los espectros de maná son débiles al vacío...
+- **Reacciones** (dos elementos en el mismo tejido): Vapor (fuego + agua), Tormenta de fuego (fuego + viento), Electrocución (agua + rayo), Lodazal (tierra + agua), Magma (tierra + fuego), Tempestad (viento + rayo, cae un rayo), **Agujero negro** (vacío + gravedad), Eclipse (luz + sombra), Putrefacción (veneno + wither), Meteoro (gravedad + tierra), **Aniquilación** (éter + vacío), Resplandor (éter + luz, cura) y Plasma (éter + rayo).
+- **Riesgo:** cuántas piezas aguantas depende de la maestría más baja de las que uses (2 piezas con maestría 3, 3 con 5, 4 con 7, 5 con 9, 6 con 10). Con poca maestría o pasado del límite, el tejido puede desgarrarse: te explota encima, te quema todo el poder o se vuelve contra ti. Cada Grimorio prohibido leído lo hace más estable (hasta 5).
+- Opciones: `masteryMultiplier`, `masteryPerMinute`, `starterGrimoire`, `grimoireDropMultiplier`.
+
 ## Comandos de prueba (modo creativo)
 
 - `/draxatomic test atomic` · `/draxatomic test allrange` · `/draxatomic test recovery`: lanza el ataque al instante, sin carga ni costo.
 - `/draxatomic test garden`: invoca a las siete integrantes frente a ti.
+- `/draxatomic test magic`: aprende todos los hechizos (menos sangre), maestría 3 en todos, todos los elementos, un grimorio de cada tipo y dos tejidos de ejemplo (uno con Agujero negro).
 - `/draxatomic test monsters`: todos los monstruos nuevos en fila (quietos); `monsters_live` los deja atacar.
 - `/draxatomic mana`: llena tu poder mágico.
 
@@ -183,6 +206,8 @@ Los textos (incluida la frase) están en `assets/draxatomic/lang/*.json`.
 ## Historial
 
 - 0.11.0: domo de barrera al cargar los Atomic (marca el área exacta); carga más corta (1,5 s) y más alcance (Atomic 48, hasta 160 con mejoras y compresión); tallado del cráter más rápido.
+- 0.29.0: los elementos se usan directo: artes elementales (X), imbuir el arma (C), pasivas de afinidad y despertar elemental en maestría 10 (Shift+C).
+- 0.28.0: grimorios por escuela y rareza (comunes, antiguos y prohibido), se empieza sin hechizos con un grimorio de inicio, maestría individual de cada hechizo (10 niveles) el Telar de hechizos (motor que teje de 2 a 6 piezas en uno, con riesgo de desgarro) y 13 elementos (con el éter) y 6 fusiones elementales, con afinidad, grimorios elementales, debilidades y 18 reacciones; la pantalla K muestra lo aprendido y la maestría.
 - 0.27.1: texturas de los enemigos rehechas a 64x64 con sombreado: Niños del Culto con máscara y capa según el rango, Poseído con grietas que brillan, bandido, luchador, sabuesos, quimeras con costuras, murciélagos, gólem de limo, bestia de sombra y espectro (`tools/painter.py`).
 - 0.27.0: monstruos nuevos: Niños del Culto, Poseídos, bandidos, luchadores del foso, sabuesos y murciélagos de sangre, gólems de limo, bestias de sombra, espectros de maná, la Base del Culto con la Quimera Alfa y el Caballero del Vacío; materiales, recetas y logros nuevos.
 - 0.26.1: fragmentos 3D del Atomic y cristales de la sobrecompresión más grandes (se veían muy chicos de lejos).
@@ -229,4 +254,4 @@ Los textos (incluida la frase) están en `assets/draxatomic/lang/*.json`.
 
 ## Compilar
 
-Java 25 y `./gradlew build`; el jar queda en `build/libs/`. Con el repositorio en GitHub, el workflow incluido compila en cada push y publica el jar como release.
+Java 25 y `./gradlew build`; el jar queda en `build/libs/`. Con el repositorio en GitHub, el workflow incluido compila en cada push y publica el jar como release (desde `main`). Cada push a otra rama publica su jar como pre-release de prueba `dev-<rama>` (por ejemplo `dev-development-magia-profunda`), que se reemplaza en cada push.

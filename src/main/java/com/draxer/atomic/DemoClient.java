@@ -170,9 +170,12 @@ public final class DemoClient {
                 net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new MagicPayloads.Action(MagicPayloads.CAST, 0));
             }
             case 2313 -> shot("projection");
+            case 2320 -> cmd(mc, "draxatomic test magic");
             case 2330 -> mc.gui.setScreen(new SkillScreen());
             case 2350 -> shot("skills");
-            case 2360 -> mc.gui.setScreen(null);
+            case 2352 -> mc.gui.setScreen(new WeaveScreen(null));
+            case 2368 -> shot("weave");
+            case 2374 -> mc.gui.setScreen(null);
             // El Santuario (absorbe el poder mágico).
             case 2380 -> cmd(mc, "draxatomic city view sanctuary castle");
             case 2520 -> shot("sanctuary_inside");

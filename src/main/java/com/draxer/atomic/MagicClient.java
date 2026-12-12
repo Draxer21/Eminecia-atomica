@@ -20,7 +20,7 @@ import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 import org.lwjgl.glfw.GLFW;
 
-/** Teclas de magia (R lanzar, Z cambiar hechizo, V comprimir, K habilidades) y su parte del HUD. */
+/** Teclas de magia (R lanzar, Z cambiar hechizo, V comprimir, K habilidades, X artes elementales, C imbuir/despertar) y su parte del HUD. */
 @EventBusSubscriber(modid = DraxAtomic.MOD_ID, value = Dist.CLIENT)
 public final class MagicClient {
     private MagicClient() {}
@@ -31,6 +31,10 @@ public final class MagicClient {
     public static final KeyMapping NEXT = new KeyMapping("key.draxatomic.next_spell", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Z, CATEGORY);
     public static final KeyMapping COMPRESS = new KeyMapping("key.draxatomic.compress", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_V, CATEGORY);
     public static final KeyMapping SKILLS = new KeyMapping("key.draxatomic.skills", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, CATEGORY);
+    /** X: arte elemental (Shift + X: cambiar de elemento). */
+    public static final KeyMapping ART = new KeyMapping("key.draxatomic.art", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_X, CATEGORY);
+    /** C: imbuir el arma (Shift + C: despertar elemental). */
+    public static final KeyMapping IMBUE = new KeyMapping("key.draxatomic.imbue", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_C, CATEGORY);
 
     private static boolean compressing;
 
@@ -41,11 +45,15 @@ public final class MagicClient {
         event.register(NEXT);
         event.register(COMPRESS);
         event.register(SKILLS);
+        event.register(ART);
+        event.register(IMBUE);
     }
 
     @SubscribeEvent
     public static void registerPayloads(RegisterClientPayloadHandlersEvent event) {
         event.register(MagicPayloads.Sync.TYPE, (payload, context) -> MagicPayloads.Sync.latest = payload);
+        event.register(MagicPayloads.Knowledge.TYPE, (payload, context) -> MagicPayloads.Knowledge.latest = payload);
+        event.register(MagicPayloads.Elements.TYPE, (payload, context) -> MagicPayloads.Elements.latest = payload);
     }
 
     @SubscribeEvent
@@ -73,6 +81,8 @@ public final class MagicClient {
         while (CAST.consumeClick()) send(MagicPayloads.CAST, 0);
         while (NEXT.consumeClick()) send(player.isShiftKeyDown() ? MagicPayloads.PREV : MagicPayloads.NEXT, 0);
         while (SKILLS.consumeClick()) mc.gui.setScreen(new SkillScreen());
+        while (ART.consumeClick()) send(player.isShiftKeyDown() ? ElementalArts.ACTION_NEXT : ElementalArts.ACTION_ART, 0);
+        while (IMBUE.consumeClick()) send(player.isShiftKeyDown() ? ElementalArts.ACTION_AWAKEN : ElementalArts.ACTION_IMBUE, 0);
         boolean holding = CAST.isDown();
         if (holding != castHeld) {
             castHeld = holding;
@@ -99,7 +109,17 @@ public final class MagicClient {
         boolean show = player.getMainHandItem().getItem() instanceof SlimeSwordItem || s.compression() > 0 || s.toggles() != 0 || s.xp() > 0 || s.points() > 0;
         if (!show) return;
         int x = cx + 91 + 8;
-        graphics.text(mc.font, Component.literal("✦ ").append(name), x, y - 10, s.on(spell) ? 0xFFB8F5C4 : 0xFFD9B8FF);
+        MagicPayloads.Knowledge knowledge = MagicPayloads.Knowledge.latest;
+        int w = knowledge.weave();
+        if (w >= 0 && knowledge.woven(w).size() + knowledge.wovenElements(w).size() >= 2) {
+            // Hechizo tejido elegido.
+            graphics.text(mc.font, Component.literal("✧ ").append(SpellWeaver.name(knowledge.woven(w), knowledge.wovenElements(w))), x, y - 10, 0xFFFFD54A);
+        } else {
+            int mastery = Mastery.level(knowledge.masteryXp(spell));
+            Component spellLabel = Component.literal("✦ ").append(name);
+            if (mastery > 0) spellLabel = spellLabel.copy().append(Component.literal(" ✧" + mastery).withColor(mastery >= Mastery.MAX_LEVEL ? 0xFFD54A : 0xB07CFF));
+            graphics.text(mc.font, spellLabel, x, y - 10, s.on(spell) ? 0xFFB8F5C4 : 0xFFD9B8FF);
+        }
         // Compresión: rombos llenos por nivel.
         int max = 3 + s.level(MagicState.Upgrade.COMPRESSION) + s.tolerance();
         // Por encima del límite (sobrecompresión) los rombos salen en rojo.

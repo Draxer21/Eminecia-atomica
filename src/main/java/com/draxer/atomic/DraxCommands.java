@@ -152,6 +152,30 @@ public final class DraxCommands {
                             if (player == null) return 0;
                             return summonVampires((ServerLevel) player.level(), player);
                         }))
+                        .then(Commands.literal("magic").executes(context -> {
+                            // Aprende todo (menos sangre), maestría 3 en todo y un grimorio de cada tipo.
+                            ServerPlayer player = creative(context.getSource());
+                            if (player == null) return 0;
+                            MagicState st = Magic.state(player);
+                            for (MagicState.Spell spell : MagicState.Spell.values()) {
+                                if (spell.blood()) continue;
+                                st = st.learn(spell);
+                                if (st.masteryXp(spell) < Mastery.xpFor(Mastery.COMBO_LEVEL)) st = st.withMastery(spell, Mastery.xpFor(Mastery.COMBO_LEVEL));
+                            }
+                            // Todos los elementos con maestría 3.
+                            for (Element e : Element.values()) {
+                                if (e.fused()) continue;
+                                st = st.withElement(e);
+                                if (st.masteryXp(e) < Mastery.xpFor(Mastery.COMBO_LEVEL)) st = st.withMastery(e.key(), Mastery.xpFor(Mastery.COMBO_LEVEL));
+                            }
+                            // Ejemplos: uno de cuatro piezas (ya elegido) y uno elemental con reacción (agujero negro).
+                            st = st.withWoven(0, java.util.List.of(MagicState.Spell.PROJECTION, MagicState.Spell.OVERLOAD,
+                                    MagicState.Spell.SHADOW_MODE, MagicState.Spell.BLOOD_DRAIN));
+                            st = st.withWoven(1, java.util.List.of(MagicState.Spell.PROJECTION), java.util.List.of(Element.VOID, Element.GRAVITY));
+                            Magic.setState(player, st.withSpell(MagicState.Spell.PROJECTION.ordinal()).withWeave(0));
+                            for (net.minecraft.world.item.Item item : Grimoires.all()) player.getInventory().add(new net.minecraft.world.item.ItemStack(item));
+                            return 1;
+                        }))
                         .then(Commands.literal("monsters").executes(context -> {
                             // Todos los monstruos nuevos en dos filas frente al jugador (quietos).
                             ServerPlayer player = creative(context.getSource());

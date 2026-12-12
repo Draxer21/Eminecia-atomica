@@ -1,0 +1,13 @@
+{
+  "wants": {
+    "id": "minecraft:emerald",
+    "count": 22.0
+  },
+  "gives": {
+    "id": "draxatomic:grimoire_mana",
+    "count": 1
+  },
+  "max_uses": 3.0,
+  "reputation_discount": 0.05,
+  "xp": 20.0
+}

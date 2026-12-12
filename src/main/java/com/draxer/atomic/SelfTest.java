@@ -1,5 +1,7 @@
 package com.draxer.atomic;
 
+import java.util.List;
+
 import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
@@ -138,6 +140,61 @@ public final class SelfTest {
             // Muestra en el registro el error del comando si lo hubiera.
             level.getServer().getCommands().performPrefixedCommand(level.getServer().createCommandSourceStack().withLevel(level),
                     "summon minecraft:item_display 5012 120 5012 {Tags:[\"drax_fx_test\"],CustomName:\"drax_fx\",item:{id:\"minecraft:amethyst_block\",count:1},item_display:\"fixed\",transformation:{translation:[0f,0f,0f],left_rotation:{angle:0.5f,axis:[0f,1f,0f]},right_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f]}}");
+        });
+        step("magic", () -> {
+            List<String> problems = new java.util.ArrayList<>();
+            // Cada hechizo que no es de sangre lo enseña algún grimorio de escuela.
+            for (MagicState.Spell spell : MagicState.Spell.values()) {
+                if (spell.blood()) continue;
+                boolean taught = false;
+                for (net.minecraft.world.item.Item item : Grimoires.all()) {
+                    if (item instanceof GrimoireItem g && g.teaches().contains(spell)) taught = true;
+                }
+                if (!taught) problems.add("sin grimorio: " + spell.id());
+            }
+            // Motor de tejido: formas, nombres, probabilidades y costos con muchas piezas.
+            List<MagicState.Spell> big = List.of(MagicState.Spell.PROJECTION, MagicState.Spell.OVERLOAD, MagicState.Spell.SHADOW_MODE,
+                    MagicState.Spell.BLOOD_DRAIN, MagicState.Spell.MANA_SENSE, MagicState.Spell.FLIGHT);
+            if (SpellWeaver.form(big) != SpellWeaver.Form.BEAM || SpellWeaver.runes(big).size() != 5) problems.add("forma/runas");
+            if (SpellWeaver.form(List.of(MagicState.Spell.OVERLOAD, MagicState.Spell.AWAKENING)) != SpellWeaver.Form.NOVA) problems.add("estallido");
+            if (!(SpellWeaver.chance(2, 3, 0) > 0.9F) || !(SpellWeaver.chance(6, 3, 0) < 0.2F) || !(SpellWeaver.chance(2, 0, 0) < 0.3F)) problems.add("probabilidad");
+            if (SpellWeaver.capacity(10) != SpellWeaver.MAX_PARTS || SpellWeaver.capacity(2) != 1) problems.add("capacidad");
+            // Elementos: reacciones, debilidades y guardado de tejidos con elementos.
+            if (ElementalMagic.reactions(List.of(Element.VOID, Element.GRAVITY)).size() != 1) problems.add("agujero negro");
+            if (ElementalMagic.reactions(List.of(Element.FIRE, Element.WATER, Element.WIND)).size() != 2) problems.add("reacciones");
+            for (Element e : Element.values()) {
+                if (Element.byId(e.id()) != e) problems.add("elemento " + e.id());
+                if (e.fused() && (e.fusionA().fused() || e.fusionB().fused() || e.fusionA() == e.fusionB())) problems.add("fusión " + e.id());
+            }
+            java.util.Set<String> pairs = new java.util.HashSet<>();
+            for (Element e : Element.values()) {
+                if (e.fused() && !pairs.add(e.fusionA().id() + "+" + e.fusionB().id())) problems.add("fusión repetida " + e.id());
+            }
+            for (ElementalMagic.Reaction r : ElementalMagic.Reaction.values()) {
+                for (Element e : Element.values()) {
+                    if (e.fused() && java.util.Set.of(e.fusionA(), e.fusionB()).equals(java.util.Set.of(r.a(), r.b()))) problems.add("reacción y fusión iguales " + r.id());
+                }
+            }
+            MagicState elementState = MagicState.EMPTY.withAffinity(Element.FIRE).withElement(Element.WATER)
+                    .withWoven(1, List.of(MagicState.Spell.PROJECTION), List.of(Element.FIRE, Element.WATER));
+            if (!elementState.knows(Element.FIRE) || !elementState.knows(Element.WATER) || elementState.knows(Element.VOID)
+                    || elementState.wovenElements(1).size() != 2 || elementState.woven(1).size() != 1) problems.add("estado elemental");
+            LOG.info("DRAXTEST element name={}", SpellWeaver.name(List.of(MagicState.Spell.PROJECTION), List.of(Element.FIRE, Element.WATER)).getString());
+            String name = SpellWeaver.name(big).getString();
+            if (name.isEmpty()) problems.add("nombre");
+            LOG.info("DRAXTEST weave name={}", name);
+            for (int n = 0; n <= Mastery.MAX_LEVEL; n++) {
+                if (Mastery.level(Mastery.xpFor(n)) != n) problems.add("curva de maestría: " + n);
+            }
+            // Guardado: la maestría y las combinaciones sobreviven al guardar y cargar.
+            MagicState st = MagicState.EMPTY.learn(MagicState.Spell.PROJECTION).withMastery(MagicState.Spell.PROJECTION, 777)
+                    .withStability(2).withWoven(3, big).withWeave(3);
+            var tag = MagicState.CODEC.codec().encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, st).getOrThrow();
+            MagicState back = MagicState.CODEC.codec().parse(net.minecraft.nbt.NbtOps.INSTANCE, tag).getOrThrow();
+            if (back.masteryXp(MagicState.Spell.PROJECTION) != 777 || back.stability() != 2 || !back.woven(3).equals(big) || back.weave() != 3
+                    || !back.knows(MagicState.Spell.PROJECTION) || back.knows(MagicState.Spell.FLIGHT)) problems.add("guardado");
+            LOG.info("DRAXTEST magic ok={} spells={} grimoires={} problems={}", problems.isEmpty(),
+                    MagicState.Spell.values().length, Grimoires.all().size(), problems);
         });
         LOG.info("DRAXTEST done");
     }

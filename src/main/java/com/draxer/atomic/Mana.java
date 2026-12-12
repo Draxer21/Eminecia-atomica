@@ -81,6 +81,7 @@ public final class Mana {
             if (hp < 0) return false;
             set(player, 0);
             player.setHealth(player.getHealth() - hp);
+            Mastery.gain(player, MagicState.Spell.OVERLOAD, 3.0F * hp, null);
             player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
                     net.minecraft.sounds.SoundEvents.WITHER_HURT, net.minecraft.sounds.SoundSource.PLAYERS, 0.5F, 1.6F);
             Magic.addXp(player, amount);

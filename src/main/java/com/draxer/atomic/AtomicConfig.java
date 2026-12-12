@@ -139,6 +139,18 @@ public final class AtomicConfig {
     private static final ModConfigSpec.DoubleValue XP_MULTIPLIER = BUILDER
             .comment("Multiplicador de toda la experiencia mágica que se gana (1 = normal, 2 = el doble de rápido).")
             .defineInRange("magicXpMultiplier", 1.0, 0.1, 20.0);
+    private static final ModConfigSpec.DoubleValue MASTERY_MULTIPLIER = BUILDER
+            .comment("Multiplicador de la experiencia de maestría de cada hechizo (1 = normal).")
+            .defineInRange("masteryMultiplier", 1.0, 0.1, 20.0);
+    private static final ModConfigSpec.IntValue MASTERY_CAP = BUILDER
+            .comment("Máximo de experiencia de maestría que un hechizo puede ganar por minuto (evita entrenar sin parar contra lo mismo).")
+            .defineInRange("masteryPerMinute", 80, 10, 10000);
+    private static final ModConfigSpec.BooleanValue STARTER_GRIMOIRE = BUILDER
+            .comment("Si es true, los jugadores nuevos reciben un grimorio al entrar por primera vez (empiezan sin hechizos).")
+            .define("starterGrimoire", true);
+    private static final ModConfigSpec.DoubleValue GRIMOIRE_DROPS = BUILDER
+            .comment("Multiplicador de la probabilidad de que los enemigos suelten grimorios.")
+            .defineInRange("grimoireDropMultiplier", 1.0, 0.0, 20.0);
 
     static { BUILDER.pop().push("vampires"); }
     private static final ModConfigSpec.BooleanValue VAMPIRES = BUILDER
@@ -195,6 +207,10 @@ public final class AtomicConfig {
 
     public static boolean cultPatrols() { return !loaded() || CULT_PATROLS.getAsBoolean(); }
     public static float patrolChance() { return loaded() ? PATROL_CHANCE.get().floatValue() : 0.25F; }
+    public static float masteryMultiplier() { return loaded() ? MASTERY_MULTIPLIER.get().floatValue() : 1.0F; }
+    public static int masteryPerMinute() { return loaded() ? MASTERY_CAP.getAsInt() : 80; }
+    public static boolean starterGrimoire() { return !loaded() || STARTER_GRIMOIRE.getAsBoolean(); }
+    public static float grimoireDrops() { return loaded() ? GRIMOIRE_DROPS.get().floatValue() : 1.0F; }
     public static float xpMultiplier() { return loaded() ? XP_MULTIPLIER.get().floatValue() : 1.0F; }
     public static boolean cityRaids() { return !loaded() || CITY_RAIDS.getAsBoolean(); }
     public static float raidChance() { return loaded() ? RAID_CHANCE.get().floatValue() : 0.25F; }

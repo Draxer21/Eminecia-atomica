@@ -39,6 +39,7 @@ public final class DraxAtomic {
         Cult.init(modEventBus);
         Vampires.init(modEventBus);
         Monsters.init(modEventBus);
+        Grimoires.init();
         Tournament.init(modEventBus);
         ShadowGarden.init(modEventBus);
         Mitsugoshi.init(modEventBus);
@@ -50,6 +51,7 @@ public final class DraxAtomic {
     private static void addToTabs(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey() == CreativeModeTabs.COMBAT) {
             event.accept(GRIMOIRE.value());
+            for (Item grimoire : Grimoires.all()) event.accept(grimoire);
             event.accept(SLIME_SWORD.value());
             event.accept(SlimeSuit.HOOD.value());
             event.accept(SlimeSuit.COAT.value());
