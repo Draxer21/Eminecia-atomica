@@ -21,6 +21,7 @@ public final class ProjectionBeamRenderer extends EntityRenderer<ProjectionBeamE
     private static final RenderType EMISSIVE = RenderTypes.entityTranslucentEmissive(TEXTURE, false);
     private static final RenderType DISCHARGE = RenderTypes.lightning();
     private static final double CLEAR_START = 2.5;
+    private static final double VIEW_DISTANCE = 64.0;
 
     public ProjectionBeamRenderer(EntityRendererProvider.Context context) {
         super(context);
@@ -45,7 +46,14 @@ public final class ProjectionBeamRenderer extends EntityRenderer<ProjectionBeamE
 
     @Override
     public boolean shouldRender(ProjectionBeamEntity entity, Frustum frustum, double camX, double camY, double camZ) {
-        return super.shouldRender(entity, frustum, camX, camY, camZ);
+        Vec3 delta = entity.beamDelta();
+        double lengthSquared = delta.lengthSqr();
+        if (lengthSquared < 0.0001) return false;
+        // La entidad de sincronización es diminuta. El alcance visible depende del haz que dibuja.
+        Vec3 fromCamera = new Vec3(camX, camY, camZ).subtract(entity.position());
+        double closest = Math.max(0.0, Math.min(1.0, fromCamera.dot(delta) / lengthSquared));
+        if (fromCamera.distanceToSqr(delta.scale(closest)) > VIEW_DISTANCE * VIEW_DISTANCE) return false;
+        return frustum.isVisible(getBoundingBoxForCulling(entity));
     }
 
     @Override
@@ -55,7 +63,11 @@ public final class ProjectionBeamRenderer extends EntityRenderer<ProjectionBeamE
         return new AABB(
                 Math.min(from.x, to.x), Math.min(from.y, to.y), Math.min(from.z, to.z),
                 Math.max(from.x, to.x), Math.max(from.y, to.y), Math.max(from.z, to.z))
-                .inflate(entity.beamRadius() * 2.0 + 0.5);
+                .inflate(renderRadius(entity.beamRadius(), ProjectionConfig.quality()) * 2.7 + 1.5);
+    }
+
+    private static float renderRadius(float base, ProjectionConfig.Quality quality) {
+        return base * ProjectionConfig.amplitude() * (quality == ProjectionConfig.Quality.CINEMATIC ? 1.18F : 1.0F);
     }
 
     @Override
@@ -79,7 +91,7 @@ public final class ProjectionBeamRenderer extends EntityRenderer<ProjectionBeamE
         Vec3 start = axis.scale(startDistance);
         double visibleLength = Math.max(0.0, length - startDistance);
         float pulse = (float) (0.88 + 0.12 * Math.sin(state.ageInTicks * 0.32));
-        float radius = state.radius * ProjectionConfig.amplitude() * (quality == ProjectionConfig.Quality.CINEMATIC ? 1.18F : 1.0F);
+        float radius = renderRadius(state.radius, quality);
         float phase = state.ageInTicks * 0.32F;
 
         poseStack.pushPose();
