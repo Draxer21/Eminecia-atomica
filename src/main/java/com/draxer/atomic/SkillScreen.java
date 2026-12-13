@@ -34,6 +34,11 @@ public final class SkillScreen extends Screen {
     }
 
     private static final int TOP = 48;
+    private static final Component MEDITATION = Component.translatable("gui.draxatomic.meditation.short");
+
+    private boolean meditationHovered(double x, double y) {
+        return x >= left() + W - font.width(MEDITATION) && x < left() + W && y >= TOP - 13 && y < TOP - 2;
+    }
 
     /** Separación entre mejoras: se aprieta si no caben en la pantalla. */
     private int step() {
@@ -52,6 +57,10 @@ public final class SkillScreen extends Screen {
                 ClientPacketDistributor.sendToServer(new MagicPayloads.Action(MagicPayloads.BUY, i));
                 return true;
             }
+        }
+        if (meditationHovered(mx, my)) {
+            minecraft.gui.setScreen(new MeditationScreen(this));
+            return true;
         }
         if (mx >= left() && mx < left() + this.font.width(Component.translatable("gui.draxatomic.skills.weave")) && my >= TOP - 13 && my < TOP - 2) {
             net.minecraft.client.Minecraft.getInstance().gui.setScreen(new WeaveScreen(this));
@@ -157,6 +166,8 @@ public final class SkillScreen extends Screen {
         boolean weaveHover = mouseX >= left() && mouseX < left() + this.font.width(weaveLabel) && mouseY >= TOP - 13 && mouseY < TOP - 2;
         graphics.text(this.font, weaveLabel, left(), TOP - 12, weaveHover ? 0xFFFFF0A0 : 0xFFFFD54A);
         if (weaveHover) tip.add(Component.translatable("gui.draxatomic.skills.weave_tip"));
+        graphics.text(font, MEDITATION, left() + W - font.width(MEDITATION), TOP - 12,
+                meditationHovered(mouseX, mouseY) ? 0xFFFFF0A0 : 0xFFFFD54A);
         Component controlLabel = Component.translatable("gui.draxatomic.control.title");
         boolean controlHover = mouseX >= right() && mouseX < right() + font.width(controlLabel)
                 && mouseY >= TOP - 13 && mouseY < TOP - 2;
