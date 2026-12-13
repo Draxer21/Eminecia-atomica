@@ -35,7 +35,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * Usos directos de los elementos, sin pasar por el Telar:
@@ -64,9 +66,10 @@ public final class ElementalArts {
     public static final int AWAKEN_LEVEL = 10;
 
     private record Timed(Element element, long until) {}
+    private record Imbuement(Element element, long until, int duration) {}
 
     private static final Map<UUID, Integer> SELECTED = new HashMap<>();
-    private static final Map<UUID, Timed> IMBUE = new HashMap<>();
+    private static final Map<UUID, Imbuement> IMBUE = new HashMap<>();
     private static final Map<UUID, Timed> AWAKEN = new HashMap<>();
     private static final Map<String, Long> COOLDOWNS = new HashMap<>();
 
@@ -91,7 +94,7 @@ public final class ElementalArts {
     }
 
     private static Element imbued(Player player) {
-        Timed t = IMBUE.get(player.getUUID());
+        Imbuement t = IMBUE.get(player.getUUID());
         return t != null && player.level().getGameTime() < t.until() ? t.element() : null;
     }
 
@@ -342,7 +345,9 @@ public final class ElementalArts {
         Mana.sync(player);
         int level = Mastery.level(player, e);
         int ticks = 20 * (30 + 3 * level);
-        IMBUE.put(player.getUUID(), new Timed(e, player.level().getGameTime() + ticks));
+        Imbuement effect = new Imbuement(e, player.level().getGameTime() + ticks, ticks);
+        IMBUE.put(player.getUUID(), effect);
+        syncImbue(player);
         ServerLevel server = (ServerLevel) player.level();
         burst(server, player.position().add(0, 1, 0), e, 30, 0.6);
         sound(server, player, SoundEvents.ENCHANTMENT_TABLE_USE, 1.3F);
@@ -391,6 +396,10 @@ public final class ElementalArts {
         if (awake != null) set.add(awake == Element.CHAOS ? randomBase(player) : awake);
         if (set.isEmpty()) return;
         ElementalMagic.onHit(level, player, target, set, event.getHealthDamage(), 0.7F);
+        if (imbue != null) {
+            Vec3 contact = target.getBoundingBox().getCenter();
+            burst(level, contact, imbue, 7, 0.25);
+        }
         List<ElementalMagic.Reaction> reactions = ElementalMagic.reactions(set);
         if (!reactions.isEmpty()) ElementalMagic.onImpact(level, player, target.position(), reactions, event.getHealthDamage());
         if (target instanceof Enemy) {
@@ -529,9 +538,17 @@ public final class ElementalArts {
 
     @SubscribeEvent
     public static void onPlayerTick(PlayerTickEvent.Post event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || player.isSpectator()) return;
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
         ServerLevel level = (ServerLevel) player.level();
         long now = level.getGameTime();
+        Imbuement imbuement = IMBUE.get(player.getUUID());
+        if (imbuement != null && now >= imbuement.until()) {
+            IMBUE.remove(player.getUUID());
+            syncImbue(player);
+            player.sendOverlayMessage(Component.translatable("arts.draxatomic.imbue_end").withStyle(ChatFormatting.GRAY));
+            imbuement = null;
+        }
+        if (player.isSpectator()) return;
 
         // Despertar: aura y daño a los cercanos cada segundo; al terminar, explosión.
         Timed awake = AWAKEN.get(player.getUUID());
@@ -550,22 +567,8 @@ public final class ElementalArts {
                 }
             }
         }
-        // Arma imbuida: chispas del elemento en la mano.
-        Element imbue = imbued(player);
-        if (imbue != null && now % 4 == 0) {
-            if (!player.getMainHandItem().isEmpty()) {
-                Vec3 forward = Vec3.directionFromRotation(0, player.getYRot());
-                Vec3 side = new Vec3(-forward.z, 0, forward.x);
-                double handSide = player.getMainArm() == HumanoidArm.RIGHT ? 0.34 : -0.34;
-                Vec3 hand = player.getEyePosition().add(0, -0.57, 0)
-                        .add(forward.scale(0.55)).add(side.scale(handSide));
-                level.sendParticles(new DustParticleOptions(imbue.color(), 0.8F), hand.x, hand.y, hand.z,
-                        3, 0.09, 0.11, 0.09, 0);
-                level.sendParticles(ElementalMagic.particle(imbue), hand.x, hand.y, hand.z,
-                        1, 0.08, 0.10, 0.08, 0.01);
-            }
-        } else if (imbue == null && IMBUE.remove(player.getUUID()) != null) {
-            player.sendOverlayMessage(Component.translatable("arts.draxatomic.imbue_end").withStyle(ChatFormatting.GRAY));
+        if (imbuement != null && player.isAlive() && !player.getMainHandItem().isEmpty() && player.tickCount % 3 == 0) {
+            weaponAura(level, player, imbuement.element(), now);
         }
 
         // Pasiva de afinidad cada segundo.
@@ -580,6 +583,51 @@ public final class ElementalArts {
         UUID id = event.getEntity().getUUID();
         IMBUE.remove(id);
         AWAKEN.remove(id);
+    }
+
+    @SubscribeEvent
+    public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) syncImbue(player);
+    }
+
+    @SubscribeEvent
+    public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) syncImbue(player);
+    }
+
+    @SubscribeEvent
+    public static void onDimensionChange(PlayerEvent.PlayerChangedDimensionEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) syncImbue(player);
+    }
+
+    @SubscribeEvent
+    public static void onServerStopped(ServerStoppedEvent event) {
+        IMBUE.clear();
+    }
+
+    private static void syncImbue(ServerPlayer player) {
+        Imbuement effect = IMBUE.get(player.getUUID());
+        PacketDistributor.sendToPlayer(player, effect == null ? ImbuePayload.EMPTY
+                : new ImbuePayload(effect.element().ordinal(), effect.until(), effect.duration()));
+    }
+
+    private static void weaponAura(ServerLevel level, ServerPlayer player, Element element, long now) {
+        float swing = player.getAttackAnim(1.0F);
+        double sideSign = player.getMainArm() == HumanoidArm.RIGHT ? 1.0 : -1.0;
+        Vec3 forward = Vec3.directionFromRotation(0, player.getYRot());
+        Vec3 side = new Vec3(-forward.z, 0, forward.x).scale(sideSign);
+        Vec3 hand = player.getEyePosition().add(0, -0.58, 0)
+                .add(forward.scale(0.48 + swing * 0.2)).add(side.scale(0.33 - swing * 0.18));
+        Vec3 blade = forward.scale(0.48).add(0, 0.32 - swing * 0.45, 0);
+        DustParticleOptions glow = new DustParticleOptions(element.color(), 0.8F);
+        for (int i = 0; i < 3; i++) {
+            double phase = now * 0.45 + i * 2.1;
+            Vec3 point = hand.add(blade.scale(i * 0.42)).add(side.scale(Math.cos(phase) * 0.08))
+                    .add(0, Math.sin(phase) * 0.08, 0);
+            level.sendParticles(glow, point.x, point.y, point.z, 1, 0.025, 0.025, 0.025, 0);
+        }
+        Vec3 tip = hand.add(blade);
+        level.sendParticles(ElementalMagic.particle(element), tip.x, tip.y, tip.z, 1, 0.07, 0.08, 0.07, 0.01);
     }
 
     // ================================================================ utilidades

@@ -46,6 +46,7 @@ public final class MagicClient {
     }
 
     private static boolean compressing;
+    private static volatile ImbuePayload imbuement = ImbuePayload.EMPTY;
 
     @SubscribeEvent
     public static void registerKeys(RegisterKeyMappingsEvent event) {
@@ -65,6 +66,7 @@ public final class MagicClient {
         event.register(MagicPayloads.Sync.TYPE, (payload, context) -> MagicPayloads.Sync.latest = payload);
         event.register(MagicPayloads.Knowledge.TYPE, (payload, context) -> MagicPayloads.Knowledge.latest = payload);
         event.register(MagicPayloads.Elements.TYPE, (payload, context) -> MagicPayloads.Elements.latest = payload);
+        event.register(ImbuePayload.TYPE, (payload, context) -> imbuement = payload);
     }
 
     @SubscribeEvent
@@ -120,6 +122,7 @@ public final class MagicClient {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         if (player == null || player.isSpectator()) return;
+        renderImbue(graphics, mc, player);
         MagicPayloads.Sync s = MagicPayloads.Sync.latest;
         int cx = graphics.guiWidth() / 2;
         int y = graphics.guiHeight() - 12;
@@ -163,5 +166,29 @@ public final class MagicClient {
             Component p = Component.translatable("gui.draxatomic.points_hint", s.points());
             graphics.text(mc.font, p, x + 7 * max + 4, y - 1, 0xFFFFD54A);
         }
+    }
+
+    private static void renderImbue(GuiGraphicsExtractor graphics, Minecraft mc, LocalPlayer player) {
+        ImbuePayload status = imbuement;
+        Element[] elements = Element.values();
+        if (status.element() < 0 || status.element() >= elements.length || status.duration() <= 0) return;
+        long remaining = Math.min(status.duration(), status.expiresAt() - player.level().getGameTime());
+        if (remaining <= 0) return;
+
+        Element element = elements[status.element()];
+        Component label = Component.translatable("gui.draxatomic.imbue_status",
+                Component.translatable("element.draxatomic." + element.id()), (remaining + 19) / 20);
+        int width = mc.font.width(label) + 20;
+        int right = graphics.guiWidth() - 8;
+        int x = right - width;
+        int y = graphics.guiHeight() - 55;
+        int tint = 0xFF000000 | element.color();
+        graphics.fill(x, y, right, y + 18, 0xE014101C);
+        graphics.fill(x + 4, y + 4, x + 9, y + 9, tint);
+        graphics.text(mc.font, label, x + 13, y + 3, 0xFFF8F3FF);
+        int bar = width - 8;
+        graphics.fill(x + 4, y + 13, right - 4, y + 15, 0xFF463E50);
+        int filled = (int) Math.ceil(bar * remaining / (double) status.duration());
+        graphics.fill(x + 4, y + 13, x + 4 + filled, y + 15, tint);
     }
 }

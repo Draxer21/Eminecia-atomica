@@ -1,4 +1,5 @@
 {
+  "gui.draxatomic.imbue_status": "Imbued · %s · %s s",
   "gui.draxatomic.control.title": "Projection Control",
   "gui.draxatomic.control.mastery": "Projection Mastery %s / %s",
   "gui.draxatomic.control.standard": "Standard",
