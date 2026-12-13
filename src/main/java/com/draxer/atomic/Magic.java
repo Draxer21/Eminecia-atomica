@@ -342,6 +342,7 @@ public final class Magic {
             case MagicPayloads.SELECT_FAVORITE -> MagicFavorites.select(player, arg);
             case MagicPayloads.SELECT_CONTROL -> ProjectionControl.select(player, arg);
             case MagicPayloads.CAST -> {
+                if (ManaTorrent.active(player)) return;
                 if (s.weave() >= 0) SpellWeaver.cast(player, s.weave());
                 else if (arg == 1 && s.spell() == MagicState.Spell.PROJECTION.ordinal()
                         && ProjectionControl.get(player) != ProjectionControl.STANDARD) {
@@ -349,12 +350,13 @@ public final class Magic {
                 } else cast(player, MagicState.Spell.of(s.spell()));
             }
             case MagicPayloads.HOLD_START -> {
+                if (ManaTorrent.active(player)) return;
                 stopProjectionVisual(player.getUUID());
                 HOLDING.computeIfAbsent(player.getUUID(), id -> new Hold(new int[] {0}, new float[] {1}, false));
             }
             case MagicPayloads.HOLD_STOP -> {
                 Hold hold = HOLDING.remove(player.getUUID());
-                stopProjectionVisual(player.getUUID());
+                if (!ManaTorrent.active(player)) stopProjectionVisual(player.getUUID());
                 if (hold != null && hold.controlled() && hold.ticks()[0] < HOLD_DELAY
                         && s.weave() < 0 && s.spell() == MagicState.Spell.PROJECTION.ordinal() && player.isAlive()) {
                     cast(player, MagicState.Spell.PROJECTION);
@@ -370,6 +372,7 @@ public final class Magic {
     @SubscribeEvent
     public static void onProjectionOwnerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
+            ManaTorrent.stop(player);
             HOLDING.remove(player.getUUID());
             stopProjectionVisual(player.getUUID());
             Mastery.forget(player.getUUID());
@@ -380,6 +383,7 @@ public final class Magic {
     @SubscribeEvent
     public static void onProjectionOwnerChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
+            ManaTorrent.stop(player);
             HOLDING.remove(player.getUUID());
             stopProjectionVisual(player.getUUID());
         }
@@ -388,6 +392,7 @@ public final class Magic {
     @SubscribeEvent
     public static void onProjectionServerStopped(ServerStoppedEvent event) {
         PROJECTION_BEAMS.clear();
+        ManaTorrent.clear();
     }
 
     private static void changeSpell(ServerPlayer player, MagicState state) {
@@ -400,7 +405,7 @@ public final class Magic {
 
     static void selectWithStoppedChannel(ServerPlayer player, MagicState state) {
         HOLDING.remove(player.getUUID());
-        stopProjectionVisual(player.getUUID());
+        if (!ManaTorrent.active(player)) stopProjectionVisual(player.getUUID());
         set(player, state);
     }
 
@@ -638,7 +643,7 @@ public final class Magic {
         projection(level, player, mult, channel, false);
     }
 
-    private static BlockHitResult projectionImpact(ServerLevel level, ServerPlayer player, Vec3 from, Vec3 look) {
+    static BlockHitResult projectionImpact(ServerLevel level, ServerPlayer player, Vec3 from, Vec3 look) {
         Vec3 to = from.add(look.scale(48 * reach(player)));
         return level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
     }
@@ -685,6 +690,11 @@ public final class Magic {
     /** Actualiza un único estado visual por jugador; no modifica el pulso de daño ni su alcance. */
     private static void projectionVisual(ServerLevel level, ServerPlayer player, Vec3 from, Vec3 to, float mult,
                                          boolean channel, boolean impact) {
+        updateProjectionVisual(level, player, from, to, projectionVisualRadius(mult), channel, impact);
+    }
+
+    static void updateProjectionVisual(ServerLevel level, ServerPlayer player, Vec3 from, Vec3 to, float radius,
+                                       boolean channel, boolean impact) {
         UUID id = player.getUUID();
         ProjectionBeamEntity beam = PROJECTION_BEAMS.get(id);
         if (beam != null && (beam.isRemoved() || beam.level() != level)) {
@@ -695,20 +705,20 @@ public final class Magic {
         if (beam == null) {
             beam = ShadowGarden.PROJECTION_BEAM.value().create(level, EntitySpawnReason.TRIGGERED);
             if (beam == null) return;
-            beam.configure(id, from, to, projectionVisualRadius(mult), channel, impact);
+            beam.configure(id, from, to, radius, channel, impact);
             if (!level.addFreshEntity(beam)) return;
             PROJECTION_BEAMS.put(id, beam);
             return;
         }
 
-        beam.configure(id, from, to, projectionVisualRadius(mult), channel, impact);
+        beam.configure(id, from, to, radius, channel, impact);
     }
 
     private static float projectionVisualRadius(float mult) {
         return (float) Math.min(0.55, 0.25 + 0.02 * Math.max(0, mult - 1));
     }
 
-    private static void stopProjectionVisual(UUID id) {
+    static void stopProjectionVisual(UUID id) {
         ProjectionBeamEntity beam = PROJECTION_BEAMS.remove(id);
         if (beam != null && !beam.isRemoved()) beam.discard();
     }
@@ -886,6 +896,7 @@ public final class Magic {
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         ServerLevel level = (ServerLevel) player.level();
+        ManaTorrent.tick(level, player);
         compressionTick(level, player);
         flightTick(level, player);
         holdTick(level, player);

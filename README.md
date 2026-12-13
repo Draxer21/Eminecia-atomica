@@ -170,6 +170,10 @@ Además de tejerse en el Telar, cada elemento que conoces se usa directo:
 - **Pasiva de afinidad (siempre activa).** Fuego: inmune al fuego. Agua: respirar bajo el agua y nadar rápido. Tierra: resistencia. Viento: velocidad y mitad de daño por caída. Rayo: prisa. Sombra: visión nocturna e invisible al agacharte en la oscuridad. Luz: regeneración bajo el sol. Slime: salto y sin daño por caída. Veneno y wither: inmune a su efecto. Vacío: menos daño mágico. Gravedad: sin daño por caída y caes lento agachado. Éter: más regeneración de poder. Desde maestría 5 la pasiva se hace más fuerte.
 - **Despertar elemental (Shift+C, maestría 10).** Por 50 de poder, 20 s de aura del elemento: daña a los enemigos cercanos cada segundo, tus golpes y artes llevan el elemento (artes a mitad de costo y +30 % de daño) y tienes su pasiva. Al terminar estalla en una explosión del elemento. Se recarga en 3 minutos.
 
+## Torrente de Maná
+
+Combina solo **Proyección + Sobrecarga** en el Telar y guarda la fórmula. Pulsa **R** para gastar toda tu reserva de golpe. Necesitas al menos 30 de maná o un tercio de tu reserva máxima si es mayor. Dirige el haz con la mira hasta que se apague (hasta 3 s con la reserva llena). La recarga se reanuda al terminar.
+
 ## Control de Proyección
 
 Con maestría 10 en Proyección, abre **K → Control de Proyección**. **Reserva** gasta como máximo un nivel de compresión por toque o canalización. **Guiado** actualiza el haz con mayor frecuencia al mantener R. Puedes volver a **Estándar** en el mismo menú. La elección se guarda con el personaje.

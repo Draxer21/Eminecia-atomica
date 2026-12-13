@@ -269,7 +269,15 @@ public final class WeaveScreen extends Screen {
         }
 
         // Datos del tejido.
-        if (pieces() >= 2) {
+        if (ManaTorrent.matches(draft, draftElements)) {
+            int y = TOP + SpellWeaver.SLOTS * ROW + 10;
+            int ix = colA();
+            graphics.text(this.font, Component.translatable("weave.draxatomic.torrent"), ix, y, 0xFFE8E0F0);
+            graphics.text(this.font, Component.literal(fit(Component.translatable("gui.draxatomic.weave.torrent_cost",
+                    ManaTorrent.minimum(ManaPayload.latest.max())).getString(), unit())), ix, y + 11, 0xFF8AF0FF);
+            graphics.text(this.font, Component.literal(fit(Component.translatable("gui.draxatomic.weave.torrent_aim")
+                    .getString(), unit())), ix, y + 22, 0xFFB8F5C4);
+        } else if (pieces() >= 2) {
             int min = Mastery.MAX_LEVEL;
             float cost = 0;
             for (MagicState.Spell sp : draft) {

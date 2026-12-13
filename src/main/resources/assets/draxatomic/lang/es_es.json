@@ -1,4 +1,9 @@
 {
+  "weave.draxatomic.torrent": "Torrente de Maná",
+  "gui.draxatomic.weave.torrent_cost": "Toda la reserva (mín. %s)",
+  "gui.draxatomic.weave.torrent_aim": "Dirige el haz con la mira",
+  "message.draxatomic.torrent_need": "Torrente de Maná requiere al menos %s de maná.",
+  "message.draxatomic.torrent_cast": "Torrente de Maná · %s de maná liberado",
   "gui.draxatomic.imbue_status": "Imbuición · %s · %s s",
   "gui.draxatomic.control.title": "Control de Proyección",
   "gui.draxatomic.control.mastery": "Maestría de Proyección %s / %s",

@@ -109,6 +109,16 @@ public final class Mana {
         return true;
     }
 
+    /** Entrega la reserva completa, sin sustituir maná por vida ni aplicar descuentos. */
+    static int consumeReserve(ServerPlayer player, int minimum) {
+        int current = get(player);
+        if (current <= 0 || current < minimum) return 0;
+        set(player, 0);
+        Magic.addXp(player, current);
+        Progression.dailyProgress(player, Progression.Daily.SPEND, current);
+        return current;
+    }
+
     /** El Caballero de la Mesa Redonda te roba poder con sus golpes. */
     /** Devuelve poder (sin pasar del máximo). */
     public static void restore(ServerPlayer player, int amount) {
@@ -172,7 +182,7 @@ public final class Mana {
             }
             return;
         }
-        if (player.isUsingItem() && player.getUseItem().getItem() instanceof SlimeSwordItem) return; // no recarga mientras canaliza
+        if (ManaTorrent.active(player) || player.isUsingItem() && player.getUseItem().getItem() instanceof SlimeSwordItem) return;
         int regen = regenPerSecond(player);
         if (current < max && regen > 0) {
             // Medio segundo de recarga; los impares se reparten entre ticks pares e impares.

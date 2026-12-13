@@ -129,6 +129,7 @@ public final class SpellWeaver {
 
     /** Con elementos: "Haz de Fuego, Viento y Sobrecarga". */
     public static MutableComponent name(List<MagicState.Spell> parts, List<Element> elements) {
+        if (ManaTorrent.matches(parts, elements)) return Component.translatable("weave.draxatomic.torrent");
         if (parts.isEmpty() && elements.isEmpty()) return Component.translatable("weave.draxatomic.empty");
         MutableComponent form = Component.translatable("weave.draxatomic.form." + form(parts).name().toLowerCase());
         List<MutableComponent> words = new ArrayList<>();
@@ -215,6 +216,7 @@ public final class SpellWeaver {
     }
 
     static int cost(ServerPlayer player, List<MagicState.Spell> parts, List<Element> elements) {
+        if (ManaTorrent.matches(parts, elements)) return Mana.get(player);
         float total = 0;
         for (MagicState.Spell s : parts) total += Magic.cost(player, baseCost(s)) * Mastery.costFactor(player, s);
         for (Element e : elements) total += Magic.cost(player, e.cost()) * Mastery.costFactor(Mastery.level(player, e));
@@ -252,6 +254,13 @@ public final class SpellWeaver {
                         Component.translatable("element.draxatomic." + e.id())).withStyle(ChatFormatting.GRAY));
                 return;
             }
+        }
+        if (ManaTorrent.matches(parts, elements)) {
+            if (ManaTorrent.start(level, player)) {
+                Progression.dailyProgress(player, Progression.Daily.CAST, 1);
+                Achievements.grant(player, "first_combo");
+            }
+            return;
         }
         int cost = cost(player, parts, elements);
         if (!Mana.spend(player, cost)) {

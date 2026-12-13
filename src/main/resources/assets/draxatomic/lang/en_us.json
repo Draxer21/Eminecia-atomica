@@ -1,4 +1,9 @@
 {
+  "weave.draxatomic.torrent": "Mana Torrent",
+  "gui.draxatomic.weave.torrent_cost": "Entire reserve (min. %s)",
+  "gui.draxatomic.weave.torrent_aim": "Steer the beam with your aim",
+  "message.draxatomic.torrent_need": "Mana Torrent requires at least %s mana.",
+  "message.draxatomic.torrent_cast": "Mana Torrent · %s mana released",
   "gui.draxatomic.imbue_status": "Imbued · %s · %s s",
   "gui.draxatomic.control.title": "Projection Control",
   "gui.draxatomic.control.mastery": "Projection Mastery %s / %s",
