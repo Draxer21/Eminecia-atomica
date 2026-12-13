@@ -454,6 +454,7 @@ public final class SpellWeaver {
     /** Al llegar: Sobrecarga estalla, Plataforma deja un pantano, Paso sombra te lleva. */
     private static void impact(ServerLevel level, ServerPlayer player, Profile p, Vec3 at, boolean first) {
         if (first && !p.reactions.isEmpty()) ElementalMagic.onImpact(level, player, at, p.reactions, p.damage);
+        if (first && !p.elements.isEmpty()) ElementalTerrain.weave(level, player, at, p.elements);
         if (p.has(MagicState.Spell.OVERLOAD)) {
             level.sendParticles(ModParticles.SHOCKWAVE.value(), at.x, at.y + 0.5, at.z, 1, 0, 0, 0, 0);
             level.playSound(null, at.x, at.y, at.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.8F, 1.3F);

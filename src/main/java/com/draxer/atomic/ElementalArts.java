@@ -306,6 +306,24 @@ public final class ElementalArts {
             }
             case CHAOS -> art(level, player, randomBase(player), origin, damage);
         }
+        Vec3 ground = terrainPoint(level, player, e);
+        if (ground != null) ElementalTerrain.art(level, player, e, ground);
+    }
+
+    /** Dónde cae cada arte sobre el terreno (null: no lo toca). */
+    private static Vec3 terrainPoint(ServerLevel level, ServerPlayer player, Element e) {
+        return switch (e) {
+            case FIRE -> clip(level, player, 20);
+            case WATER -> clip(level, player, 8);
+            case EARTH, POISON, WITHER, VOID, NATURE, ICE, GRAVITY -> clip(level, player, 16);
+            case WIND -> player.position().add(player.getLookAngle().multiply(1, 0, 1).scale(3));
+            case LIGHTNING -> clip(level, player, 24);
+            case LIGHT, SOUND -> player.position();
+            case SLIME -> clip(level, player, 14);
+            case METAL -> clip(level, player, 18);
+            case TIME -> clip(level, player, 20);
+            default -> null;
+        };
     }
 
     /** Golpe de un arte (o de un arma imbuida): debilidades, efecto del elemento, reacciones y maestría. */

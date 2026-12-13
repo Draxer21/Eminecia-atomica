@@ -268,6 +268,7 @@ public final class ElementalMagic {
     /** Reacciones en el punto de impacto. */
     static void onImpact(ServerLevel level, ServerPlayer player, Vec3 at, List<Reaction> reactions, float damage) {
         for (Reaction r : reactions) {
+            ElementalTerrain.reaction(level, player, at, r);
             switch (r) {
                 case STEAM -> {
                     level.sendParticles(ParticleTypes.CLOUD, at.x, at.y + 1, at.z, 60, 2.0, 1.0, 2.0, 0.05);

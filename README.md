@@ -1,6 +1,6 @@
 # Drax Atomic
 
-Mod de NeoForge para Minecraft 26.2 (versión del mod 0.29.0).
+Mod de NeoForge para Minecraft 26.2 (versión del mod 0.30.0).
 
 ## Poder mágico
 
@@ -168,6 +168,32 @@ Además de tejerse en el Telar, cada elemento que conoces se usa directo:
 - **Pasiva de afinidad (siempre activa).** Fuego: inmune al fuego. Agua: respirar bajo el agua y nadar rápido. Tierra: resistencia. Viento: velocidad y mitad de daño por caída. Rayo: prisa. Sombra: visión nocturna e invisible al agacharte en la oscuridad. Luz: regeneración bajo el sol. Slime: salto y sin daño por caída. Veneno y wither: inmune a su efecto. Vacío: menos daño mágico. Gravedad: sin daño por caída y caes lento agachado. Éter: más regeneración de poder. Desde maestría 5 la pasiva se hace más fuerte.
 - **Despertar elemental (Shift+C, maestría 10).** Por 50 de poder, 20 s de aura del elemento: daña a los enemigos cercanos cada segundo, tus golpes y artes llevan el elemento (artes a mitad de costo y +30 % de daño) y tienes su pasiva. Al terminar estalla en una explosión del elemento. Se recarga en 3 minutos.
 
+## Elementos que cambian el terreno
+
+Las artes (X), los hechizos tejidos con elementos y las reacciones también actúan sobre el terreno donde caen:
+
+| Elemento | En el terreno |
+|---|---|
+| Fuego | Prende fuego al suelo, enciende fogatas y velas, derrite nieve y hielo |
+| Agua | Apaga el fuego y las fogatas, convierte la lava en obsidiana (o adoquín si corre) y riega la tierra de cultivo |
+| Hielo | Congela la superficie del agua (hielo que se derrite solo: sirve de puente), enfría la lava y cubre el suelo de nieve (20 s) |
+| Tierra | Púas de espeleotema que salen del suelo (8 s). **Mirando al suelo**: un muro de barro de 5×3 delante tuyo (15 s) |
+| Rayo | Activa los pararrayos cercanos (señal de redstone), quita el óxido del cobre y vitrifica algo de arena |
+| Viento | Corta el pasto, las plantas bajas y la nieve, y apaga el fuego |
+| Naturaleza | Los cultivos y brotes crecen como con polvo de hueso; la tierra se cubre de pasto |
+| Luz | Deja una luz invisible donde estás que dura 30 s |
+| Wither | El pasto se seca, las flores, el pasto alto y las hojas mueren |
+| Gravedad | La arena, la grava y todo lo suelto que tenga aire debajo se viene abajo |
+| Vacío | Los bloques de la grieta desaparecen 4 s y vuelven (sirve para atravesar paredes) |
+| Sonido | El vidrio cercano estalla y se rearma a los 10 s |
+| Tiempo | Todo lo que crece o cambia solo avanza de golpe (cultivos, brotes, cobre...) |
+| Slime | El suelo se vuelve bloques de slime para rebotar (10 s) |
+| Metal | Magnetismo: los objetos y la experiencia del suelo vuelan hacia ti |
+
+Reacciones: **Vapor** evapora el agua 15 s, **Lodo** convierte la tierra en barro (20 s), **Magma** deja bloques de magma (12 s), **Meteoro** abre un cráter que se rellena a los 30 s, **Tormenta de fuego** incendia una zona grande, **Choque térmico** resquebraja la piedra y los ladrillos, **Agujero negro** y **Aniquilación** borran una esfera unos segundos, y **Electrocución**, **Tempestad** y **Plasma** activan los pararrayos.
+
+Lo que se construye o se borra siempre vuelve a como estaba, y nunca se tocan cofres, hornos ni otros bloques con contenido. Dentro de las ciudades del mod solo ocurren los cambios temporales. Todo se puede ajustar en la sección `elemental_terrain` de la configuración: `enabled`, `permanentChanges` y `permanentInCities`.
+
 ## Grimorios, maestría y telar de hechizos
 
 - **Se empieza sin hechizos.** Al entrar por primera vez recibes un grimorio común de una escuela al azar. Los mundos anteriores conservan todo lo aprendido. La pantalla K muestra bloqueados (⊘) los hechizos que aún no conoces y qué grimorio los enseña.
@@ -200,12 +226,14 @@ Además de tejerse en el Telar, cada elemento que conoces se usa directo:
 - `[recovery_atomic]` `cost`, `radius`
 - `[diablos_cult]` `patrols`, `patrolChance`
 - `[atomic]` `cost`, `radius`, `damage`, `destroyBlocks`, `protectContainers`, `chargeSeconds`, `cooldownSeconds`
+- `[elemental_terrain]` `enabled`, `permanentChanges`, `permanentInCities`
 
 Los textos (incluida la frase) están en `assets/draxatomic/lang/*.json`.
 
 ## Historial
 
 - 0.11.0: domo de barrera al cargar los Atomic (marca el área exacta); carga más corta (1,5 s) y más alcance (Atomic 48, hasta 160 con mejoras y compresión); tallado del cráter más rápido.
+- 0.30.0: los elementos cambian el terreno: el fuego enciende, el agua apaga y enfría la lava, el hielo congela el agua, la tierra levanta púas y muros (mirando al suelo), el rayo activa pararrayos, la naturaleza y el tiempo hacen crecer los cultivos, el vacío abre grietas temporales, el sonido rompe el vidrio y el metal atrae los objetos; las reacciones dejan lodo, magma, vapor y cráteres. Lo construido o borrado vuelve solo.
 - 0.29.0: los elementos se usan directo: artes elementales (X), imbuir el arma (C), pasivas de afinidad y despertar elemental en maestría 10 (Shift+C).
 - 0.28.0: grimorios por escuela y rareza (comunes, antiguos y prohibido), se empieza sin hechizos con un grimorio de inicio, maestría individual de cada hechizo (10 niveles) el Telar de hechizos (motor que teje de 2 a 6 piezas en uno, con riesgo de desgarro) y 13 elementos (con el éter) y 6 fusiones elementales, con afinidad, grimorios elementales, debilidades y 18 reacciones; la pantalla K muestra lo aprendido y la maestría.
 - 0.27.1: texturas de los enemigos rehechas a 64x64 con sombreado: Niños del Culto con máscara y capa según el rango, Poseído con grietas que brillan, bandido, luchador, sabuesos, quimeras con costuras, murciélagos, gólem de limo, bestia de sombra y espectro (`tools/painter.py`).

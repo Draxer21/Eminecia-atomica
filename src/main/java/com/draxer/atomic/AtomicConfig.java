@@ -159,6 +159,19 @@ public final class AtomicConfig {
     private static final ModConfigSpec.DoubleValue VAMPIRE_CHANCE = BUILDER
             .comment("Probabilidad (cada ~40 s de noche, por jugador) de que aparezca un grupo de siervos.")
             .defineInRange("servantChance", 0.2, 0.0, 1.0);
+
+    static { BUILDER.pop().push("elemental_terrain"); }
+    private static final ModConfigSpec.BooleanValue TERRAIN = BUILDER
+            .comment("Si es true, las artes, los tejidos y las reacciones elementales cambian el terreno donde caen.",
+                    "Lo que construyen o borran (muros, púas, grietas del vacío, cráteres...) vuelve solo a como estaba.")
+            .define("enabled", true);
+    private static final ModConfigSpec.BooleanValue TERRAIN_PERMANENT = BUILDER
+            .comment("Si es true, se permiten los cambios permanentes: prender fuego, cortar o marchitar plantas,",
+                    "hacer crecer cultivos, vitrificar arena y resquebrajar piedra.")
+            .define("permanentChanges", true);
+    private static final ModConfigSpec.BooleanValue TERRAIN_CITIES = BUILDER
+            .comment("Si es true, los cambios permanentes también ocurren dentro de las ciudades del mod (por defecto, solo los temporales).")
+            .define("permanentInCities", false);
     static { BUILDER.pop(); }
 
     public static final ModConfigSpec SPEC = BUILDER.build();
@@ -216,6 +229,10 @@ public final class AtomicConfig {
     public static float raidChance() { return loaded() ? RAID_CHANCE.get().floatValue() : 0.25F; }
     public static boolean vampires() { return !loaded() || VAMPIRES.getAsBoolean(); }
     public static float vampireChance() { return loaded() ? VAMPIRE_CHANCE.get().floatValue() : 0.2F; }
+
+    public static boolean terrain() { return !loaded() || TERRAIN.getAsBoolean(); }
+    public static boolean terrainPermanent() { return !loaded() || TERRAIN_PERMANENT.getAsBoolean(); }
+    public static boolean terrainInCities() { return loaded() && TERRAIN_CITIES.getAsBoolean(); }
 
     public static int atomicCost() { return loaded() ? ATOMIC_COST.getAsInt() : 100; }
     public static int radius() { return loaded() ? RADIUS.getAsInt() : 48; }
