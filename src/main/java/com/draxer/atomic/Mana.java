@@ -1,6 +1,7 @@
 package com.draxer.atomic;
 
 import com.mojang.serialization.Codec;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.IEventBus;
@@ -32,9 +33,9 @@ public final class Mana {
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Integer>> BONUS = ATTACHMENTS.register("mana_bonus",
             () -> AttachmentType.builder(() -> 0).serialize(Codec.INT.fieldOf("value")).copyOnDeath().build());
 
-    /** Vencimiento de la marca de Agua. Solo existe en memoria mientras la entidad está cargada. */
+    /** Vencimiento de Agua. Se sincroniza con quienes tienen al objetivo a la vista y no se guarda en disco. */
     static final DeferredHolder<AttachmentType<?>, AttachmentType<Long>> WET_UNTIL = ATTACHMENTS.register("wet_until",
-            () -> AttachmentType.builder(() -> 0L).build());
+            () -> AttachmentType.builder(() -> 0L).sync(ByteBufCodecs.VAR_LONG).build());
 
     public static void addBonus(ServerPlayer player, int amount) {
         player.setData(BONUS, player.getData(BONUS) + amount);
