@@ -23,6 +23,27 @@ public final class MagicPayloads {
     /** La tecla de lanzar se mantiene presionada / se suelta (hechizos continuos). */
     public static final int HOLD_START = 7;
     public static final int HOLD_STOP = 8;
+    public static final int SELECT_FAVORITE = 9;
+
+    public record FavoriteAssignment(int slot, int choice) implements CustomPacketPayload {
+        static final Type<FavoriteAssignment> TYPE =
+                new Type<>(Identifier.fromNamespaceAndPath(DraxAtomic.MOD_ID, "magic_favorite"));
+        static final StreamCodec<ByteBuf, FavoriteAssignment> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, FavoriteAssignment::slot,
+                ByteBufCodecs.VAR_INT, FavoriteAssignment::choice,
+                FavoriteAssignment::new);
+
+        @Override
+        public Type<FavoriteAssignment> type() {
+            return TYPE;
+        }
+
+        static void handle(FavoriteAssignment payload, IPayloadContext context) {
+            if (context.player() instanceof ServerPlayer player) {
+                MagicFavorites.assign(player, payload.slot(), payload.choice());
+            }
+        }
+    }
 
     /** Cliente → servidor: una tecla o un botón de la pantalla de habilidades. */
     public record Action(int action, int arg) implements CustomPacketPayload {
@@ -83,7 +104,7 @@ public final class MagicPayloads {
      * hechizo en el orden de {@link MagicState.Spell}, o -1 si no lo conoce. {@code woven}: por cada
      * espacio de tejido, cuántas piezas tiene y luego sus hechizos (ordinales).
      */
-    public record Knowledge(int stability, int weave, List<Integer> mastery, List<Integer> woven) implements CustomPacketPayload {
+    public record Knowledge(int stability, int weave, List<Integer> mastery, List<Integer> woven, List<Integer> favorites) implements CustomPacketPayload {
         public static final CustomPacketPayload.Type<Knowledge> TYPE =
                 new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath(DraxAtomic.MOD_ID, "magic_knowledge"));
         public static final StreamCodec<ByteBuf, Knowledge> STREAM_CODEC = StreamCodec.composite(
@@ -91,9 +112,10 @@ public final class MagicPayloads {
                 ByteBufCodecs.VAR_INT, Knowledge::weave,
                 ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list()), Knowledge::mastery,
                 ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list()), Knowledge::woven,
+                ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list(MagicFavorites.SLOTS)), Knowledge::favorites,
                 Knowledge::new);
 
-        public static volatile Knowledge latest = new Knowledge(0, -1, List.of(), List.of());
+        public static volatile Knowledge latest = new Knowledge(0, -1, List.of(), List.of(), List.of());
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

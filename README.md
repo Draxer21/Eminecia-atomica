@@ -170,6 +170,10 @@ Además de tejerse en el Telar, cada elemento que conoces se usa directo:
 - **Pasiva de afinidad (siempre activa).** Fuego: inmune al fuego. Agua: respirar bajo el agua y nadar rápido. Tierra: resistencia. Viento: velocidad y mitad de daño por caída. Rayo: prisa. Sombra: visión nocturna e invisible al agacharte en la oscuridad. Luz: regeneración bajo el sol. Slime: salto y sin daño por caída. Veneno y wither: inmune a su efecto. Vacío: menos daño mágico. Gravedad: sin daño por caída y caes lento agachado. Éter: más regeneración de poder. Desde maestría 5 la pasiva se hace más fuerte.
 - **Despertar elemental (Shift+C, maestría 10).** Por 50 de poder, 20 s de aura del elemento: daña a los enemigos cercanos cada segundo, tus golpes y artes llevan el elemento (artes a mitad de costo y +30 % de daño) y tienes su pasiva. Al terminar estalla en una explosión del elemento. Se recarga en 3 minutos.
 
+## Favoritos de magia
+
+Abre el menú con **G**, elige un espacio y asigna un hechizo conocido o un tejido. Usa **F6–F9** para seleccionar directamente los cuatro espacios y **R** para lanzar. Las teclas se pueden cambiar en Controles. Los favoritos se guardan con el personaje.
+
 ## Grimorios, maestría y telar de hechizos
 
 - **Se empieza sin hechizos.** Al entrar por primera vez recibes un grimorio común de una escuela al azar. Los mundos anteriores conservan todo lo aprendido. La pantalla K muestra bloqueados (⊘) los hechizos que aún no conoces y qué grimorio los enseña.

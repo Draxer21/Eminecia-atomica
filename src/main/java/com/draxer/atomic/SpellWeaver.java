@@ -746,6 +746,7 @@ public final class SpellWeaver {
             parts.add(spell);
         }
         if (parts.size() + elements.size() == 1) return;
+        if (ordinals.isEmpty()) MagicFavorites.clearWeave(player, slot);
         Magic.setState(player, Magic.state(player).withWoven(slot, parts, elements));
         if (parts.size() + elements.size() > 0) {
             player.sendOverlayMessage(Component.translatable("message.draxatomic.weave_saved", name(parts, elements)).withStyle(ChatFormatting.LIGHT_PURPLE));

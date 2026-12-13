@@ -35,7 +35,7 @@ public record AtomicPayload(double x, double y, double z, int radius, int color,
 
         @SubscribeEvent
         public static void register(RegisterPayloadHandlersEvent event) {
-            event.registrar("1")
+            event.registrar("2")
                     .playToClient(TYPE, STREAM_CODEC)
                     .playToClient(ManaPayload.TYPE, ManaPayload.STREAM_CODEC)
                     .playToClient(BarrierPayload.TYPE, BarrierPayload.STREAM_CODEC)
@@ -43,6 +43,7 @@ public record AtomicPayload(double x, double y, double z, int radius, int color,
                     .playToServer(DoubleJumpPayload.TYPE, DoubleJumpPayload.STREAM_CODEC, DoubleJumpPayload::handle)
                     .playToServer(MagicPayloads.Action.TYPE, MagicPayloads.Action.STREAM_CODEC, MagicPayloads.Action::handle)
                     .playToServer(MagicPayloads.Weave.TYPE, MagicPayloads.Weave.STREAM_CODEC, MagicPayloads.Weave::handle)
+                    .playToServer(MagicPayloads.FavoriteAssignment.TYPE, MagicPayloads.FavoriteAssignment.STREAM_CODEC, MagicPayloads.FavoriteAssignment::handle)
                     .playToClient(MagicPayloads.Sync.TYPE, MagicPayloads.Sync.STREAM_CODEC)
                     .playToClient(MagicPayloads.Knowledge.TYPE, MagicPayloads.Knowledge.STREAM_CODEC)
                     .playToClient(MagicPayloads.Elements.TYPE, MagicPayloads.Elements.STREAM_CODEC);

@@ -35,6 +35,15 @@ public final class MagicClient {
     public static final KeyMapping ART = new KeyMapping("key.draxatomic.art", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_X, CATEGORY);
     /** C: imbuir el arma (Shift + C: despertar elemental). */
     public static final KeyMapping IMBUE = new KeyMapping("key.draxatomic.imbue", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_C, CATEGORY);
+    private static final KeyMapping FAVORITES = new KeyMapping("key.draxatomic.favorites", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, CATEGORY);
+    static final KeyMapping[] FAVORITE_KEYS = new KeyMapping[MagicFavorites.SLOTS];
+
+    static {
+        for (int i = 0; i < FAVORITE_KEYS.length; i++) {
+            FAVORITE_KEYS[i] = new KeyMapping("key.draxatomic.favorite_" + (i + 1),
+                    InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F6 + i, CATEGORY);
+        }
+    }
 
     private static boolean compressing;
 
@@ -47,6 +56,8 @@ public final class MagicClient {
         event.register(SKILLS);
         event.register(ART);
         event.register(IMBUE);
+        event.register(FAVORITES);
+        for (KeyMapping key : FAVORITE_KEYS) event.register(key);
     }
 
     @SubscribeEvent
@@ -78,6 +89,15 @@ public final class MagicClient {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         if (player == null) return;
+        if (mc.gui.screen() == null) {
+            if (FAVORITES.consumeClick()) {
+                mc.gui.setScreen(new FavoritesScreen());
+                return;
+            }
+            for (int slot = 0; slot < FAVORITE_KEYS.length; slot++) {
+                while (FAVORITE_KEYS[slot].consumeClick()) send(MagicPayloads.SELECT_FAVORITE, slot);
+            }
+        }
         while (CAST.consumeClick()) send(MagicPayloads.CAST, 0);
         while (NEXT.consumeClick()) send(player.isShiftKeyDown() ? MagicPayloads.PREV : MagicPayloads.NEXT, 0);
         while (SKILLS.consumeClick()) mc.gui.setScreen(new SkillScreen());

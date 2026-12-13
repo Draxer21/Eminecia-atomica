@@ -56,7 +56,9 @@ public final class Magic {
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<MagicState>> STATE = Mana.ATTACHMENTS.register("magic",
             () -> AttachmentType.builder(() -> MagicState.EMPTY).serialize(MagicState.CODEC).copyOnDeath().build());
 
-    static void init() {}
+    static void init() {
+        MagicFavorites.init();
+    }
 
     private static final int COMPRESS_COST = 40;
     /** Experiencia mágica por punto de habilidad. */
@@ -109,7 +111,7 @@ public final class Magic {
             for (MagicState.Spell part : parts) woven.add(part.ordinal());
             for (Element e : elements) woven.add(SpellWeaver.ELEMENT_OFFSET + e.ordinal());
         }
-        PacketDistributor.sendToPlayer(player, new MagicPayloads.Knowledge(s.stability(), s.weave(), mastery, woven));
+        PacketDistributor.sendToPlayer(player, new MagicPayloads.Knowledge(s.stability(), s.weave(), mastery, woven, MagicFavorites.sync(player)));
         int known = 0;
         List<Integer> elementMastery = new ArrayList<>();
         for (Element e : Element.values()) {
@@ -330,6 +332,7 @@ public final class Magic {
                     set(player, s.withSpell(MagicState.Spell.of(arg).ordinal()));
                 }
             }
+            case MagicPayloads.SELECT_FAVORITE -> MagicFavorites.select(player, arg);
             case MagicPayloads.CAST -> {
                 if (s.weave() >= 0) SpellWeaver.cast(player, s.weave());
                 else cast(player, MagicState.Spell.of(s.spell()));
@@ -367,6 +370,12 @@ public final class Magic {
     @SubscribeEvent
     public static void onProjectionServerStopped(ServerStoppedEvent event) {
         PROJECTION_BEAMS.clear();
+    }
+
+    static void selectFavorite(ServerPlayer player, MagicState state) {
+        HOLDING.remove(player.getUUID());
+        stopProjectionVisual(player.getUUID());
+        set(player, state);
     }
 
     private static Component spellLine(Player player, MagicState.Spell spell) {
