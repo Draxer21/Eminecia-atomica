@@ -27,7 +27,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.BonemealableBlock;
 import net.minecraft.world.level.block.CampfireBlock;
 import net.minecraft.world.level.block.FallingBlock;
-import net.minecraft.world.level.block.FarmBlock;
 import net.minecraft.world.level.block.FlowerBlock;
 import net.minecraft.world.level.block.LightningRodBlock;
 import net.minecraft.world.level.block.WeatheringCopper;
@@ -237,8 +236,8 @@ public final class ElementalTerrain {
                 c.level.setBlock(p, s.getFluidState().isSource() ? Blocks.OBSIDIAN.defaultBlockState()
                         : Blocks.COBBLESTONE.defaultBlockState(), Block.UPDATE_ALL);
                 c.level.levelEvent(1501, p, 0); // humo y siseo de la lava al enfriarse
-            } else if (s.is(Blocks.FARMLAND) && s.getValue(FarmBlock.MOISTURE) < FarmBlock.MAX_MOISTURE) {
-                c.level.setBlock(p, s.setValue(FarmBlock.MOISTURE, FarmBlock.MAX_MOISTURE), Block.UPDATE_CLIENTS);
+            } else if (s.is(Blocks.FARMLAND) && s.getValue(BlockStateProperties.MOISTURE) < 7) {
+                c.level.setBlock(p, s.setValue(BlockStateProperties.MOISTURE, 7), Block.UPDATE_CLIENTS);
             }
         }
         if (hiss) c.level.playSound(null, c.center, SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.8F, 1.2F);
