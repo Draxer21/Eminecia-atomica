@@ -1,4 +1,12 @@
 {
+  "gui.draxatomic.control.title": "Control de Proyección",
+  "gui.draxatomic.control.mastery": "Maestría de Proyección %s / %s",
+  "gui.draxatomic.control.standard": "Estándar",
+  "gui.draxatomic.control.standard.desc": "Usa la compresión disponible y el seguimiento normal del haz.",
+  "gui.draxatomic.control.reserve": "Reserva",
+  "gui.draxatomic.control.reserve.desc": "Usa un solo nivel de compresión por toque o canalización y conserva el resto.",
+  "gui.draxatomic.control.guidance": "Guiado",
+  "gui.draxatomic.control.guidance.desc": "El haz sigue la mira con mayor frecuencia durante la canalización. Usa toda la compresión disponible.",
   "key.draxatomic.favorites": "Favoritos de magia",
   "key.draxatomic.favorite_1": "Favorito de magia 1",
   "key.draxatomic.favorite_2": "Favorito de magia 2",

@@ -35,7 +35,7 @@ public record AtomicPayload(double x, double y, double z, int radius, int color,
 
         @SubscribeEvent
         public static void register(RegisterPayloadHandlersEvent event) {
-            event.registrar("2")
+            event.registrar("3")
                     .playToClient(TYPE, STREAM_CODEC)
                     .playToClient(ManaPayload.TYPE, ManaPayload.STREAM_CODEC)
                     .playToClient(BarrierPayload.TYPE, BarrierPayload.STREAM_CODEC)

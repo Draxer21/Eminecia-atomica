@@ -1,4 +1,12 @@
 {
+  "gui.draxatomic.control.title": "Projection Control",
+  "gui.draxatomic.control.mastery": "Projection Mastery %s / %s",
+  "gui.draxatomic.control.standard": "Standard",
+  "gui.draxatomic.control.standard.desc": "Uses available compression and normal beam tracking.",
+  "gui.draxatomic.control.reserve": "Reserve",
+  "gui.draxatomic.control.reserve.desc": "Uses one compression level per tap or channel and keeps the rest.",
+  "gui.draxatomic.control.guidance": "Guidance",
+  "gui.draxatomic.control.guidance.desc": "The beam tracks your aim more frequently while channeling. Uses all available compression.",
   "key.draxatomic.favorites": "Magic favorites",
   "key.draxatomic.favorite_1": "Magic favorite 1",
   "key.draxatomic.favorite_2": "Magic favorite 2",

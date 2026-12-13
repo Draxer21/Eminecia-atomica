@@ -98,7 +98,7 @@ public final class MagicClient {
                 while (FAVORITE_KEYS[slot].consumeClick()) send(MagicPayloads.SELECT_FAVORITE, slot);
             }
         }
-        while (CAST.consumeClick()) send(MagicPayloads.CAST, 0);
+        while (CAST.consumeClick()) send(MagicPayloads.CAST, CAST.isDown() && !castHeld ? 1 : 0);
         while (NEXT.consumeClick()) send(player.isShiftKeyDown() ? MagicPayloads.PREV : MagicPayloads.NEXT, 0);
         while (SKILLS.consumeClick()) mc.gui.setScreen(new SkillScreen());
         while (ART.consumeClick()) send(player.isShiftKeyDown() ? ElementalArts.ACTION_NEXT : ElementalArts.ACTION_ART, 0);

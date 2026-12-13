@@ -85,7 +85,7 @@ final class MagicFavorites {
             name = Component.translatable("spell.draxatomic." + MagicState.Spell.values()[choice].id());
             state = state.withSpell(choice);
         }
-        Magic.selectFavorite(player, state);
+        Magic.selectWithStoppedChannel(player, state);
         player.sendOverlayMessage(Component.translatable("gui.draxatomic.favorites.selected", slot + 1, name));
     }
 }

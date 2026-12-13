@@ -57,6 +57,11 @@ public final class SkillScreen extends Screen {
             net.minecraft.client.Minecraft.getInstance().gui.setScreen(new WeaveScreen(this));
             return true;
         }
+        if (mx >= right() && mx < right() + this.font.width(Component.translatable("gui.draxatomic.control.title"))
+                && my >= TOP - 13 && my < TOP - 2) {
+            net.minecraft.client.Minecraft.getInstance().gui.setScreen(new ProjectionControlScreen(this));
+            return true;
+        }
         MagicState.Spell[] spells = MagicState.Spell.values();
         MagicPayloads.Knowledge k = MagicPayloads.Knowledge.latest;
         for (int i = 0; i < spells.length; i++) {
@@ -152,6 +157,10 @@ public final class SkillScreen extends Screen {
         boolean weaveHover = mouseX >= left() && mouseX < left() + this.font.width(weaveLabel) && mouseY >= TOP - 13 && mouseY < TOP - 2;
         graphics.text(this.font, weaveLabel, left(), TOP - 12, weaveHover ? 0xFFFFF0A0 : 0xFFFFD54A);
         if (weaveHover) tip.add(Component.translatable("gui.draxatomic.skills.weave_tip"));
+        Component controlLabel = Component.translatable("gui.draxatomic.control.title");
+        boolean controlHover = mouseX >= right() && mouseX < right() + font.width(controlLabel)
+                && mouseY >= TOP - 13 && mouseY < TOP - 2;
+        graphics.text(font, controlLabel, right(), TOP - 12, controlHover ? 0xFFFFF0A0 : 0xFFFFD54A);
         graphics.centeredText(this.font, Component.translatable("gui.draxatomic.skills.keys"), this.width / 2, this.height - 14, 0xFF8A8098);
         if (!tip.isEmpty()) {
             int w = 0;
