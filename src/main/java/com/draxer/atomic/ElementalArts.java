@@ -616,9 +616,9 @@ public final class ElementalArts {
         double sideSign = player.getMainArm() == HumanoidArm.RIGHT ? 1.0 : -1.0;
         Vec3 forward = Vec3.directionFromRotation(0, player.getYRot());
         Vec3 side = new Vec3(-forward.z, 0, forward.x).scale(sideSign);
-        Vec3 hand = player.getEyePosition().add(0, -0.58, 0)
+        Vec3 hand = player.getEyePosition().add(0, -0.78, 0)
                 .add(forward.scale(0.48 + swing * 0.2)).add(side.scale(0.33 - swing * 0.18));
-        Vec3 blade = forward.scale(0.48).add(0, 0.32 - swing * 0.45, 0);
+        Vec3 blade = forward.scale(0.48).add(0, 0.12 - swing * 0.35, 0);
         DustParticleOptions glow = new DustParticleOptions(element.color(), 0.8F);
         for (int i = 0; i < 3; i++) {
             double phase = now * 0.45 + i * 2.1;
@@ -627,7 +627,10 @@ public final class ElementalArts {
             level.sendParticles(glow, point.x, point.y, point.z, 1, 0.025, 0.025, 0.025, 0);
         }
         Vec3 tip = hand.add(blade);
-        level.sendParticles(ElementalMagic.particle(element), tip.x, tip.y, tip.z, 1, 0.07, 0.08, 0.07, 0.01);
+        if (now % 2 == 0) {
+            var particle = element == Element.FIRE ? ParticleTypes.SMALL_FLAME : ElementalMagic.particle(element);
+            level.sendParticles(particle, tip.x, tip.y, tip.z, 1, 0.045, 0.055, 0.045, 0.005);
+        }
     }
 
     // ================================================================ utilidades

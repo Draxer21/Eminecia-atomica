@@ -8,12 +8,14 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.InteractionHand;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
@@ -170,12 +172,10 @@ public final class MagicClient {
 
     private static void renderImbue(GuiGraphicsExtractor graphics, Minecraft mc, LocalPlayer player) {
         ImbuePayload status = imbuement;
-        Element[] elements = Element.values();
-        if (status.element() < 0 || status.element() >= elements.length || status.duration() <= 0) return;
-        long remaining = Math.min(status.duration(), status.expiresAt() - player.level().getGameTime());
-        if (remaining <= 0) return;
+        Element element = activeImbue(player, status);
+        if (element == null) return;
 
-        Element element = elements[status.element()];
+        long remaining = Math.min(status.duration(), status.expiresAt() - player.level().getGameTime());
         Component label = Component.translatable("gui.draxatomic.imbue_status",
                 Component.translatable("element.draxatomic." + element.id()), (remaining + 19) / 20);
         int width = mc.font.width(label) + 20;
@@ -190,5 +190,20 @@ public final class MagicClient {
         graphics.fill(x + 4, y + 13, right - 4, y + 15, 0xFF463E50);
         int filled = (int) Math.ceil(bar * remaining / (double) status.duration());
         graphics.fill(x + 4, y + 13, x + 4 + filled, y + 15, tint);
+    }
+
+    private static Element activeImbue(LocalPlayer player, ImbuePayload status) {
+        if (status.element() < 0 || status.duration() <= 0 || status.expiresAt() <= player.level().getGameTime()) return null;
+        Element[] values = Element.values();
+        return status.element() < values.length ? values[status.element()] : null;
+    }
+
+    @SubscribeEvent
+    public static void renderImbuedHand(RenderHandEvent event) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null || player.isSpectator() || event.getHand() != InteractionHand.MAIN_HAND
+                || event.getItemStack().isEmpty() || player.isUsingItem() || player.isAutoSpinAttack()) return;
+        Element element = activeImbue(player, imbuement);
+        if (element != null) ImbuedHandRenderer.submit(event, player, element);
     }
 }

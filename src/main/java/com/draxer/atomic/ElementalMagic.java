@@ -21,8 +21,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.attachment.AttachmentType;
-import net.neoforged.neoforge.registries.DeferredHolder;
 
 /**
  * Lo que hace cada elemento al golpear, las debilidades y resistencias de los enemigos y las
@@ -30,8 +28,6 @@ import net.neoforged.neoforge.registries.DeferredHolder;
  */
 public final class ElementalMagic {
     private static final int WET_TICKS = 100;
-    private static final DeferredHolder<AttachmentType<?>, AttachmentType<Long>> WET_UNTIL =
-            Mana.ATTACHMENTS.register("wet_until", () -> AttachmentType.builder(() -> 0L).build());
 
     private ElementalMagic() {}
 
@@ -174,14 +170,14 @@ public final class ElementalMagic {
         boolean ice = elements.contains(Element.ICE);
         boolean water = elements.contains(Element.WATER);
         boolean reacted = false;
-        if ((lightning || ice) && e.hasData(WET_UNTIL)) {
+        if ((lightning || ice) && e.hasData(Mana.WET_UNTIL)) {
             // La marca vive en el objetivo y se retira antes de aplicar cualquier efecto.
-            reacted = e.getData(WET_UNTIL) > level.getGameTime();
-            e.removeData(WET_UNTIL);
+            reacted = e.getData(Mana.WET_UNTIL) > level.getGameTime();
+            e.removeData(Mana.WET_UNTIL);
         }
         // Una fórmula mixta conserva su reacción propia y no se prepara a sí misma.
         if (water && !lightning && !ice && e.isAlive()) {
-            e.setData(WET_UNTIL, level.getGameTime() + WET_TICKS);
+            e.setData(Mana.WET_UNTIL, level.getGameTime() + WET_TICKS);
             level.sendParticles(ParticleTypes.SPLASH, e.getX(), e.getY() + e.getBbHeight() * 0.55, e.getZ(),
                     10, e.getBbWidth() * 0.3, 0.35, e.getBbWidth() * 0.3, 0.06);
         }

@@ -32,6 +32,10 @@ public final class Mana {
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Integer>> BONUS = ATTACHMENTS.register("mana_bonus",
             () -> AttachmentType.builder(() -> 0).serialize(Codec.INT.fieldOf("value")).copyOnDeath().build());
 
+    /** Vencimiento de la marca de Agua. Solo existe en memoria mientras la entidad está cargada. */
+    static final DeferredHolder<AttachmentType<?>, AttachmentType<Long>> WET_UNTIL = ATTACHMENTS.register("wet_until",
+            () -> AttachmentType.builder(() -> 0L).build());
+
     public static void addBonus(ServerPlayer player, int amount) {
         player.setData(BONUS, player.getData(BONUS) + amount);
         set(player, get(player) + amount);
