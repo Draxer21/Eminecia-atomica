@@ -6,7 +6,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -14,7 +13,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 @EventBusSubscriber(modid = DraxAtomic.MOD_ID)
-final class RemoteMagicVerification {
+public final class RemoteMagicVerification {
     private record ZoneTest(ServerPlayer owner, ServerLevel level, Mob target, long start, boolean applied) {}
 
     private static ZoneTest zone;
@@ -51,7 +50,7 @@ final class RemoteMagicVerification {
             LogUtils.getLogger().info("draxatomic VERIFY technique={}", ProjectionControl.get(player) == ProjectionControl.RESERVE);
 
             if (!(player.level() instanceof ServerLevel level)) return;
-            Mob target = EntityType.PIG.create(level, EntitySpawnReason.COMMAND);
+            Mob target = Monsters.BANDIT.value().create(level, EntitySpawnReason.COMMAND);
             if (target == null) return;
             Vec3 at = player.position().add(1, 0, 0);
             target.snapTo(at.x, at.y, at.z, 0, 0);
