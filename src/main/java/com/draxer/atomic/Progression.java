@@ -65,6 +65,12 @@ public final class Progression {
             () -> AttachmentType.<List<Integer>>builder(() -> List.of(-1, 0, 0, 0))
                     .serialize(Codec.INT.listOf().fieldOf("value")).copyOnDeath().build());
 
+    private static final DeferredHolder<AttachmentType<?>, AttachmentType<String>> MEDITATION_FOCUS =
+            Mana.ATTACHMENTS.register("meditation_focus", () -> AttachmentType.builder(() -> "")
+                    .serialize(Codec.STRING.fieldOf("spell")).copyOnDeath().build());
+
+    static void init() {}
+
     static final int CRYSTAL_XP = 250;
 
     // ---------------------------------------------------------------- derrotar enemigos
@@ -219,16 +225,42 @@ public final class Progression {
     // ---------------------------------------------------------------- meditar
 
     private static final Map<UUID, Integer> STILL = new HashMap<>();
+
+    static int meditationFocus(ServerPlayer player) {
+        String id = player.getData(MEDITATION_FOCUS);
+        for (MagicState.Spell spell : MagicState.Spell.values()) {
+            if (spell.id().equals(id) && Magic.knows(player, spell)) return spell.ordinal();
+        }
+        return -1;
+    }
+
+    static void selectMeditationFocus(ServerPlayer player, int index) {
+        MagicState.Spell[] spells = MagicState.Spell.values();
+        if (index < -1 || index >= spells.length || index >= 0 && !Magic.knows(player, spells[index])) return;
+        String id = index < 0 ? "" : spells[index].id();
+        if (id.equals(player.getData(MEDITATION_FOCUS))) return;
+        player.setData(MEDITATION_FOCUS, id);
+        resetMeditation(player);
+        Magic.sync(player);
+    }
+
+    static void resetMeditation(ServerPlayer player) {
+        STILL.remove(player.getUUID());
+    }
+
+    static void clearMeditation() {
+        STILL.clear();
+    }
     private static final DustParticleOptions CALM = new DustParticleOptions(0xB07CFF, 0.7F);
 
     @SubscribeEvent
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || !(player.level() instanceof ServerLevel level)) return;
         if (player.tickCount % 200 == 13) daily(player);
-        boolean still = player.isShiftKeyDown() && player.onGround() && !player.isUsingItem()
+        boolean still = player.isAlive() && !player.isSpectator() && player.isShiftKeyDown() && player.onGround() && !player.isUsingItem()
                 && player.getDeltaMovement().horizontalDistanceSqr() < 1.0E-4;
         if (!still) {
-            STILL.remove(player.getUUID());
+            resetMeditation(player);
             return;
         }
         int t = STILL.merge(player.getUUID(), 1, Integer::sum);
@@ -239,13 +271,29 @@ public final class Progression {
         if (level.getBlockState(below).is(Blocks.AMETHYST_BLOCK)) xp *= 3;
         if (Cities.inSanctuary(level, player)) xp *= 2;
         Magic.addXp(player, xp);
+        if ((t - 60) % 100 == 0) {
+            int focus = meditationFocus(player);
+            if (focus >= 0) {
+                MagicState.Spell spell = MagicState.Spell.values()[focus];
+                int before = Magic.state(player).masteryXp(spell);
+                if (Mastery.level(before) < Mastery.MAX_LEVEL) {
+                    Mastery.gain(player, spell, xp * 2, null);
+                    int after = Magic.state(player).masteryXp(spell);
+                    if (after > before) {
+                        player.sendOverlayMessage(Component.translatable("message.draxatomic.meditation_xp",
+                                Component.translatable("spell.draxatomic." + spell.id()), after - before,
+                                Mastery.xpFor(Mastery.MAX_LEVEL) - after).withStyle(ChatFormatting.LIGHT_PURPLE));
+                    }
+                }
+            }
+        }
         dailyProgress(player, Daily.MEDITATE, 1);
         for (int i = 0; i < 6; i++) {
             double a = (t / 20.0 + i) * Math.PI / 3;
             level.sendParticles(CALM, player.getX() + Math.cos(a) * 0.9, player.getY() + 0.3 + i * 0.15, player.getZ() + Math.sin(a) * 0.9,
                     1, 0, 0, 0, 0);
         }
-        if (t == 60) player.sendOverlayMessage(Component.translatable("message.draxatomic.meditating").withStyle(ChatFormatting.LIGHT_PURPLE));
+        if (t == 60 && meditationFocus(player) < 0) player.sendOverlayMessage(Component.translatable("message.draxatomic.meditating").withStyle(ChatFormatting.LIGHT_PURPLE));
     }
 
     // ---------------------------------------------------------------- ítem

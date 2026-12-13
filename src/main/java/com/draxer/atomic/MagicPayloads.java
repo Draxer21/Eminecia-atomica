@@ -25,6 +25,7 @@ public final class MagicPayloads {
     public static final int HOLD_STOP = 8;
     public static final int SELECT_FAVORITE = 9;
     public static final int SELECT_CONTROL = 10;
+    public static final int SELECT_MEDITATION_FOCUS = 11;
 
     public record FavoriteAssignment(int slot, int choice) implements CustomPacketPayload {
         static final Type<FavoriteAssignment> TYPE =
@@ -106,7 +107,7 @@ public final class MagicPayloads {
      * espacio de tejido, cuántas piezas tiene y luego sus hechizos (ordinales).
      */
     public record Knowledge(int stability, int weave, List<Integer> mastery, List<Integer> woven, List<Integer> favorites,
-                            int projectionControl) implements CustomPacketPayload {
+                            int projectionControl, int meditationFocus) implements CustomPacketPayload {
         public static final CustomPacketPayload.Type<Knowledge> TYPE =
                 new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath(DraxAtomic.MOD_ID, "magic_knowledge"));
         public static final StreamCodec<ByteBuf, Knowledge> STREAM_CODEC = StreamCodec.composite(
@@ -116,9 +117,10 @@ public final class MagicPayloads {
                 ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list()), Knowledge::woven,
                 ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list(MagicFavorites.SLOTS)), Knowledge::favorites,
                 ByteBufCodecs.VAR_INT, Knowledge::projectionControl,
+                ByteBufCodecs.VAR_INT, Knowledge::meditationFocus,
                 Knowledge::new);
 
-        public static volatile Knowledge latest = new Knowledge(0, -1, List.of(), List.of(), List.of(), 0);
+        public static volatile Knowledge latest = new Knowledge(0, -1, List.of(), List.of(), List.of(), 0, -1);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

@@ -59,6 +59,7 @@ public final class Magic {
     static void init() {
         MagicFavorites.init();
         ProjectionControl.init();
+        Progression.init();
     }
 
     private static final int COMPRESS_COST = 40;
@@ -113,7 +114,7 @@ public final class Magic {
             for (Element e : elements) woven.add(SpellWeaver.ELEMENT_OFFSET + e.ordinal());
         }
         PacketDistributor.sendToPlayer(player, new MagicPayloads.Knowledge(s.stability(), s.weave(), mastery,
-                woven, MagicFavorites.sync(player), ProjectionControl.get(player).ordinal()));
+                woven, MagicFavorites.sync(player), ProjectionControl.get(player).ordinal(), Progression.meditationFocus(player)));
         int known = 0;
         List<Integer> elementMastery = new ArrayList<>();
         for (Element e : Element.values()) {
@@ -345,6 +346,7 @@ public final class Magic {
             }
             case MagicPayloads.SELECT_FAVORITE -> MagicFavorites.select(player, arg);
             case MagicPayloads.SELECT_CONTROL -> ProjectionControl.select(player, arg);
+            case MagicPayloads.SELECT_MEDITATION_FOCUS -> Progression.selectMeditationFocus(player, arg);
             case MagicPayloads.CAST -> {
                 if (ManaTorrent.active(player)) return;
                 if (s.weave() >= 0) SpellWeaver.cast(player, s.weave());
@@ -381,6 +383,7 @@ public final class Magic {
             stopProjectionVisual(player.getUUID());
             Mastery.forget(player.getUUID());
             SpellWeaver.forget(player.getUUID());
+            Progression.resetMeditation(player);
         }
     }
 
@@ -391,6 +394,7 @@ public final class Magic {
             HOLDING.remove(player.getUUID());
             stopProjectionVisual(player.getUUID());
             SpellWeaver.cancelWorldEffects(player.getUUID());
+            Progression.resetMeditation(player);
         }
     }
 
@@ -399,6 +403,7 @@ public final class Magic {
         PROJECTION_BEAMS.clear();
         ManaTorrent.clear();
         SpellWeaver.clearTransientEffects();
+        Progression.clearMeditation();
     }
 
     private static void changeSpell(ServerPlayer player, MagicState state) {
@@ -488,7 +493,7 @@ public final class Magic {
         switch (spell) {
             case SHADOW_STEP -> shadowStep(level, player);
             case PROJECTION -> projection(level, player);
-            case COUNTER -> openCounter(level, player, 14, false);
+            case COUNTER -> openCounter(level, player, Mastery.level(player, spell) >= Mastery.MAX_LEVEL ? 24 : 14, false);
             case SLIME_PLATFORM -> platform(level, player);
             case MANA_SENSE -> sense(level, player);
             case SLIME_FORGE -> forge(level, player);
