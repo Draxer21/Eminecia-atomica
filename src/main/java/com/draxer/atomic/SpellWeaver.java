@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.ToIntFunction;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleOptions;
@@ -211,15 +212,23 @@ public final class SpellWeaver {
     }
 
     /** Costo real de un tejido para este jugador. */
-    static int cost(ServerPlayer player, List<MagicState.Spell> parts) {
-        return cost(player, parts, List.of());
-    }
-
     static int cost(ServerPlayer player, List<MagicState.Spell> parts, List<Element> elements) {
         if (ManaTorrent.matches(parts, elements)) return Mana.get(player);
+        if (player.isCreative()) return 0;
+        MagicState state = Magic.state(player);
+        return cost(parts, elements, state.level(MagicState.Upgrade.EFFICIENCY), state.on(MagicState.Spell.AWAKENING),
+                spell -> Mastery.level(player, spell), element -> Mastery.level(player, element));
+    }
+
+    static int cost(List<MagicState.Spell> parts, List<Element> elements, int efficiencyLevel, boolean awakened,
+                    ToIntFunction<MagicState.Spell> spellMastery, ToIntFunction<Element> elementMastery) {
         float total = 0;
-        for (MagicState.Spell s : parts) total += Magic.cost(player, baseCost(s)) * Mastery.costFactor(player, s);
-        for (Element e : elements) total += Magic.cost(player, e.cost()) * Mastery.costFactor(Mastery.level(player, e));
+        for (MagicState.Spell s : parts) {
+            total += Magic.cost(baseCost(s), efficiencyLevel, awakened) * Mastery.costFactor(spellMastery.applyAsInt(s));
+        }
+        for (Element e : elements) {
+            total += Magic.cost(e.cost(), efficiencyLevel, awakened) * Mastery.costFactor(elementMastery.applyAsInt(e));
+        }
         if (parts.contains(MagicState.Spell.CONCEAL)) total *= 0.9F;
         return Math.max(1, Math.round(total * costMultiplier(parts.size() + elements.size())));
     }

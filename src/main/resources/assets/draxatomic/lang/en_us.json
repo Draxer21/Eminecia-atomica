@@ -1,6 +1,7 @@
 {
   "weave.draxatomic.torrent": "Mana Torrent",
-  "gui.draxatomic.weave.torrent_cost": "Entire reserve (min. %s)",
+  "gui.draxatomic.weave.torrent_cost": "Entire reserve (%s)",
+  "gui.draxatomic.weave.torrent_minimum": "Minimum: %s mana",
   "gui.draxatomic.weave.torrent_aim": "Steer the beam with your aim",
   "message.draxatomic.torrent_need": "Mana Torrent requires at least %s mana.",
   "message.draxatomic.torrent_cast": "Mana Torrent · %s mana released",
@@ -486,7 +487,7 @@
   "gui.draxatomic.weave.form": "Form: %s",
   "gui.draxatomic.weave.parts": "Pieces: %s · you can hold %s (lowest mastery %s)",
   "gui.draxatomic.weave.chance": "Success: %s%%",
-  "gui.draxatomic.weave.cost": "Cost ≈ %s power",
+  "gui.draxatomic.weave.cost": "Cost: %s mana",
   "gui.draxatomic.weave.danger": "Very unstable! It may blow up in your face.",
   "gui.draxatomic.weave.gives_form": "Gives the form: %s",
   "gui.draxatomic.weave.gives_rune": "Rune: %s",

@@ -137,8 +137,12 @@ public final class Magic {
     /** Costo real: con Eficiencia y el Despertar. */
     public static int cost(Player player, int base) {
         MagicState s = state(player);
-        double c = base * (1.0 - efficiency(s.level(MagicState.Upgrade.EFFICIENCY)));
-        if (s.on(MagicState.Spell.AWAKENING)) c *= 0.5;
+        return cost(base, s.level(MagicState.Upgrade.EFFICIENCY), s.on(MagicState.Spell.AWAKENING));
+    }
+
+    static int cost(int base, int efficiencyLevel, boolean awakened) {
+        double c = base * (1.0 - efficiency(efficiencyLevel));
+        if (awakened) c *= 0.5;
         return (int) Math.ceil(c);
     }
 
