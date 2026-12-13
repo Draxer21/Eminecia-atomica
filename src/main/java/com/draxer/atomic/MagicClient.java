@@ -8,12 +8,14 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.InteractionHand;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
@@ -35,8 +37,18 @@ public final class MagicClient {
     public static final KeyMapping ART = new KeyMapping("key.draxatomic.art", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_X, CATEGORY);
     /** C: imbuir el arma (Shift + C: despertar elemental). */
     public static final KeyMapping IMBUE = new KeyMapping("key.draxatomic.imbue", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_C, CATEGORY);
+    private static final KeyMapping FAVORITES = new KeyMapping("key.draxatomic.favorites", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, CATEGORY);
+    static final KeyMapping[] FAVORITE_KEYS = new KeyMapping[MagicFavorites.SLOTS];
+
+    static {
+        for (int i = 0; i < FAVORITE_KEYS.length; i++) {
+            FAVORITE_KEYS[i] = new KeyMapping("key.draxatomic.favorite_" + (i + 1),
+                    InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F6 + i, CATEGORY);
+        }
+    }
 
     private static boolean compressing;
+    private static volatile ImbuePayload imbuement = ImbuePayload.EMPTY;
 
     @SubscribeEvent
     public static void registerKeys(RegisterKeyMappingsEvent event) {
@@ -47,6 +59,8 @@ public final class MagicClient {
         event.register(SKILLS);
         event.register(ART);
         event.register(IMBUE);
+        event.register(FAVORITES);
+        for (KeyMapping key : FAVORITE_KEYS) event.register(key);
     }
 
     @SubscribeEvent
@@ -54,6 +68,7 @@ public final class MagicClient {
         event.register(MagicPayloads.Sync.TYPE, (payload, context) -> MagicPayloads.Sync.latest = payload);
         event.register(MagicPayloads.Knowledge.TYPE, (payload, context) -> MagicPayloads.Knowledge.latest = payload);
         event.register(MagicPayloads.Elements.TYPE, (payload, context) -> MagicPayloads.Elements.latest = payload);
+        event.register(ImbuePayload.TYPE, (payload, context) -> imbuement = payload);
     }
 
     @SubscribeEvent
@@ -78,7 +93,16 @@ public final class MagicClient {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         if (player == null) return;
-        while (CAST.consumeClick()) send(MagicPayloads.CAST, 0);
+        if (mc.gui.screen() == null) {
+            if (FAVORITES.consumeClick()) {
+                mc.gui.setScreen(new FavoritesScreen());
+                return;
+            }
+            for (int slot = 0; slot < FAVORITE_KEYS.length; slot++) {
+                while (FAVORITE_KEYS[slot].consumeClick()) send(MagicPayloads.SELECT_FAVORITE, slot);
+            }
+        }
+        while (CAST.consumeClick()) send(MagicPayloads.CAST, CAST.isDown() && !castHeld ? 1 : 0);
         while (NEXT.consumeClick()) send(player.isShiftKeyDown() ? MagicPayloads.PREV : MagicPayloads.NEXT, 0);
         while (SKILLS.consumeClick()) mc.gui.setScreen(new SkillScreen());
         while (ART.consumeClick()) send(player.isShiftKeyDown() ? ElementalArts.ACTION_NEXT : ElementalArts.ACTION_ART, 0);
@@ -100,6 +124,7 @@ public final class MagicClient {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         if (player == null || player.isSpectator()) return;
+        renderImbue(graphics, mc, player);
         MagicPayloads.Sync s = MagicPayloads.Sync.latest;
         int cx = graphics.guiWidth() / 2;
         int y = graphics.guiHeight() - 12;
@@ -143,5 +168,42 @@ public final class MagicClient {
             Component p = Component.translatable("gui.draxatomic.points_hint", s.points());
             graphics.text(mc.font, p, x + 7 * max + 4, y - 1, 0xFFFFD54A);
         }
+    }
+
+    private static void renderImbue(GuiGraphicsExtractor graphics, Minecraft mc, LocalPlayer player) {
+        ImbuePayload status = imbuement;
+        Element element = activeImbue(player, status);
+        if (element == null) return;
+
+        long remaining = Math.min(status.duration(), status.expiresAt() - player.level().getGameTime());
+        Component label = Component.translatable("gui.draxatomic.imbue_status",
+                Component.translatable("element.draxatomic." + element.id()), (remaining + 19) / 20);
+        int width = mc.font.width(label) + 20;
+        int right = graphics.guiWidth() - 8;
+        int x = right - width;
+        int y = graphics.guiHeight() - 55;
+        int tint = 0xFF000000 | element.color();
+        graphics.fill(x, y, right, y + 18, 0xE014101C);
+        graphics.fill(x + 4, y + 4, x + 9, y + 9, tint);
+        graphics.text(mc.font, label, x + 13, y + 3, 0xFFF8F3FF);
+        int bar = width - 8;
+        graphics.fill(x + 4, y + 13, right - 4, y + 15, 0xFF463E50);
+        int filled = (int) Math.ceil(bar * remaining / (double) status.duration());
+        graphics.fill(x + 4, y + 13, x + 4 + filled, y + 15, tint);
+    }
+
+    private static Element activeImbue(LocalPlayer player, ImbuePayload status) {
+        if (status.element() < 0 || status.duration() <= 0 || status.expiresAt() <= player.level().getGameTime()) return null;
+        Element[] values = Element.values();
+        return status.element() < values.length ? values[status.element()] : null;
+    }
+
+    @SubscribeEvent
+    public static void renderImbuedHand(RenderHandEvent event) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null || player.isSpectator() || event.getHand() != InteractionHand.MAIN_HAND
+                || event.getItemStack().isEmpty() || player.isUsingItem() || player.isAutoSpinAttack()) return;
+        Element element = activeImbue(player, imbuement);
+        if (element != null) ImbuedHandRenderer.submit(event, player, element);
     }
 }

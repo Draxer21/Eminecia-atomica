@@ -163,10 +163,24 @@ Las integrantes de la Shadow Garden ahora usan los nombres de las Siete Sombras:
 ## Usar los elementos (artes, imbuir, pasivas y despertar)
 Además de tejerse en el Telar, cada elemento que conoces se usa directo:
 
+- **Reacciones entre golpes.** Agua deja al objetivo Mojado durante 5 s. Unas gotas azules indican cuánto dura la oportunidad: desaparecen al vencer la marca o al consumirla. Rayo y Hielo pueden gastarla aunque los lance otro jugador o lleguen de un arma imbuida. Rayo amplía la cadena y ralentiza al objetivo. Hielo prolonga la congelación en objetivos que admiten ese efecto. Si el golpe lleva ambos elementos, Rayo tiene prioridad.
+
 - **Artes elementales (X).** Cada elemento tiene su propio ataque: Lanza de fuego (atraviesa y quema), Chorro (empuja y apaga el fuego), Púas de tierra (lanzan hacia arriba donde miras), Ráfaga (te impulsa y barre), Rayo encadenado, Paso sombra (teletransporte corto), Destello (ciega y cura a ti y a tus aliados), Látigo de slime (atrae al objetivo), Nube venenosa, Marchitar, Grieta del vacío, Pozo de gravedad (atrae y aplasta), Rayo de éter (ignora resistencias y devuelve poder), y las fusiones: Campo helado, Raíces, Esquirlas, Onda sónica, Detener el tiempo y Caos (un arte al azar). **Shift+X** cambia de elemento (empieza en tu afinidad). Cuestan 10 de poder (menos con maestría), escalan con la maestría del elemento, aplican debilidades y reacciones, y suben su maestría.
-- **Imbuir el arma (C).** Por 20 de poder, tus golpes cuerpo a cuerpo llevan el elemento elegido durante 30 s (+3 s por nivel de maestría): suman daño según las debilidades del enemigo y aplican el efecto del elemento (quemar, ralentizar, encadenar rayos…).
+- **Imbuir el arma (C).** Por 20 de poder, tus golpes cuerpo a cuerpo llevan el elemento elegido durante 30 s (+3 s por nivel de maestría): suman daño según las debilidades del enemigo y aplican el efecto del elemento (quemar, ralentizar, encadenar rayos…). El arma emite partículas del elemento y el indicador de la esquina inferior derecha muestra su nombre y los segundos restantes.
 - **Pasiva de afinidad (siempre activa).** Fuego: inmune al fuego. Agua: respirar bajo el agua y nadar rápido. Tierra: resistencia. Viento: velocidad y mitad de daño por caída. Rayo: prisa. Sombra: visión nocturna e invisible al agacharte en la oscuridad. Luz: regeneración bajo el sol. Slime: salto y sin daño por caída. Veneno y wither: inmune a su efecto. Vacío: menos daño mágico. Gravedad: sin daño por caída y caes lento agachado. Éter: más regeneración de poder. Desde maestría 5 la pasiva se hace más fuerte.
 - **Despertar elemental (Shift+C, maestría 10).** Por 50 de poder, 20 s de aura del elemento: daña a los enemigos cercanos cada segundo, tus golpes y artes llevan el elemento (artes a mitad de costo y +30 % de daño) y tienes su pasiva. Al terminar estalla en una explosión del elemento. Se recarga en 3 minutos.
+
+## Torrente de Maná
+
+Combina solo **Proyección + Sobrecarga** en el Telar y guarda la fórmula. Pulsa **R** para gastar toda tu reserva de golpe. Necesitas al menos 30 de maná o un tercio de tu reserva máxima si es mayor. Dirige el haz con la mira hasta que se apague (hasta 3 s con la reserva llena). La recarga se reanuda al terminar.
+
+## Control de Proyección
+
+Con maestría 10 en Proyección, abre **K → Control de Proyección**. **Reserva** gasta como máximo un nivel de compresión por toque o canalización. **Guiado** actualiza el haz con mayor frecuencia al mantener R. Puedes volver a **Estándar** en el mismo menú. La elección se guarda con el personaje.
+
+## Favoritos de magia
+
+Abre el menú con **G**, elige un espacio y asigna un hechizo conocido o un tejido. Usa **F6–F9** para seleccionar directamente los cuatro espacios y **R** para lanzar. Las teclas se pueden cambiar en Controles. Los favoritos se guardan con el personaje.
 
 ## Grimorios, maestría y telar de hechizos
 

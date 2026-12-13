@@ -1,6 +1,7 @@
 package com.draxer.atomic;
 
 import com.mojang.serialization.Codec;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.IEventBus;
@@ -31,6 +32,10 @@ public final class Mana {
     /** Poder máximo extra ganado con Corazones de Diablos (permanente). */
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Integer>> BONUS = ATTACHMENTS.register("mana_bonus",
             () -> AttachmentType.builder(() -> 0).serialize(Codec.INT.fieldOf("value")).copyOnDeath().build());
+
+    /** Vencimiento de Agua. Se sincroniza con quienes tienen al objetivo a la vista y no se guarda en disco. */
+    static final DeferredHolder<AttachmentType<?>, AttachmentType<Long>> WET_UNTIL = ATTACHMENTS.register("wet_until",
+            () -> AttachmentType.builder(() -> 0L).sync(ByteBufCodecs.VAR_LONG).build());
 
     public static void addBonus(ServerPlayer player, int amount) {
         player.setData(BONUS, player.getData(BONUS) + amount);
@@ -104,6 +109,16 @@ public final class Mana {
         return true;
     }
 
+    /** Entrega la reserva completa, sin sustituir maná por vida ni aplicar descuentos. */
+    static int consumeReserve(ServerPlayer player, int minimum) {
+        int current = get(player);
+        if (current <= 0 || current < minimum) return 0;
+        set(player, 0);
+        Magic.addXp(player, current);
+        Progression.dailyProgress(player, Progression.Daily.SPEND, current);
+        return current;
+    }
+
     /** El Caballero de la Mesa Redonda te roba poder con sus golpes. */
     /** Devuelve poder (sin pasar del máximo). */
     public static void restore(ServerPlayer player, int amount) {
@@ -167,7 +182,7 @@ public final class Mana {
             }
             return;
         }
-        if (player.isUsingItem() && player.getUseItem().getItem() instanceof SlimeSwordItem) return; // no recarga mientras canaliza
+        if (ManaTorrent.active(player) || player.isUsingItem() && player.getUseItem().getItem() instanceof SlimeSwordItem) return;
         int regen = regenPerSecond(player);
         if (current < max && regen > 0) {
             // Medio segundo de recarga; los impares se reparten entre ticks pares e impares.

@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.ToIntFunction;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleOptions;
@@ -129,6 +130,7 @@ public final class SpellWeaver {
 
     /** Con elementos: "Haz de Fuego, Viento y Sobrecarga". */
     public static MutableComponent name(List<MagicState.Spell> parts, List<Element> elements) {
+        if (ManaTorrent.matches(parts, elements)) return Component.translatable("weave.draxatomic.torrent");
         if (parts.isEmpty() && elements.isEmpty()) return Component.translatable("weave.draxatomic.empty");
         MutableComponent form = Component.translatable("weave.draxatomic.form." + form(parts).name().toLowerCase());
         List<MutableComponent> words = new ArrayList<>();
@@ -210,14 +212,23 @@ public final class SpellWeaver {
     }
 
     /** Costo real de un tejido para este jugador. */
-    static int cost(ServerPlayer player, List<MagicState.Spell> parts) {
-        return cost(player, parts, List.of());
+    static int cost(ServerPlayer player, List<MagicState.Spell> parts, List<Element> elements) {
+        if (ManaTorrent.matches(parts, elements)) return Mana.get(player);
+        if (player.isCreative()) return 0;
+        MagicState state = Magic.state(player);
+        return cost(parts, elements, state.level(MagicState.Upgrade.EFFICIENCY), state.on(MagicState.Spell.AWAKENING),
+                spell -> Mastery.level(player, spell), element -> Mastery.level(player, element));
     }
 
-    static int cost(ServerPlayer player, List<MagicState.Spell> parts, List<Element> elements) {
+    static int cost(List<MagicState.Spell> parts, List<Element> elements, int efficiencyLevel, boolean awakened,
+                    ToIntFunction<MagicState.Spell> spellMastery, ToIntFunction<Element> elementMastery) {
         float total = 0;
-        for (MagicState.Spell s : parts) total += Magic.cost(player, baseCost(s)) * Mastery.costFactor(player, s);
-        for (Element e : elements) total += Magic.cost(player, e.cost()) * Mastery.costFactor(Mastery.level(player, e));
+        for (MagicState.Spell s : parts) {
+            total += Magic.cost(baseCost(s), efficiencyLevel, awakened) * Mastery.costFactor(spellMastery.applyAsInt(s));
+        }
+        for (Element e : elements) {
+            total += Magic.cost(e.cost(), efficiencyLevel, awakened) * Mastery.costFactor(elementMastery.applyAsInt(e));
+        }
         if (parts.contains(MagicState.Spell.CONCEAL)) total *= 0.9F;
         return Math.max(1, Math.round(total * costMultiplier(parts.size() + elements.size())));
     }
@@ -253,6 +264,13 @@ public final class SpellWeaver {
                 return;
             }
         }
+        if (ManaTorrent.matches(parts, elements)) {
+            if (ManaTorrent.start(level, player)) {
+                Progression.dailyProgress(player, Progression.Daily.CAST, 1);
+                Achievements.grant(player, "first_combo");
+            }
+            return;
+        }
         int cost = cost(player, parts, elements);
         if (!Mana.spend(player, cost)) {
             player.sendOverlayMessage(Component.translatable("message.draxatomic.no_power", cost).withStyle(ChatFormatting.RED));
@@ -280,12 +298,10 @@ public final class SpellWeaver {
             level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.EVOKER_CAST_SPELL, SoundSource.PLAYERS, 0.9F, 1.4F - pieces * 0.08F);
         }
         unleash(level, player, p);
-        if (p.echo) schedule(20, () -> {
-            if (player.isAlive() && player.level() == level) {
-                p.echo = false;
-                p.damage *= 0.6F;
-                unleash(level, player, p);
-            }
+        if (p.echo) schedule(level, player, 20, () -> {
+            p.echo = false;
+            p.damage *= 0.6F;
+            unleash(level, player, p);
         });
         Achievements.grant(player, "first_combo");
         if (!p.reactions.isEmpty()) Achievements.grant(player, "first_reaction");
@@ -612,12 +628,17 @@ public final class SpellWeaver {
 
     // ---------------------------------------------------------------- tiempo
 
-    private record Task(int[] delay, Runnable run) {}
+    private record Task(ServerLevel level, ServerPlayer owner, int[] delay, Runnable run) {}
 
     private static final List<Task> TASKS = new ArrayList<>();
 
-    private static void schedule(int ticks, Runnable run) {
-        TASKS.add(new Task(new int[] {ticks}, run));
+    private static void schedule(ServerLevel level, ServerPlayer owner, int ticks, Runnable run) {
+        TASKS.add(new Task(level, owner, new int[] {ticks}, run));
+    }
+
+    private static ServerPlayer activeOwner(ServerLevel level, UUID id) {
+        ServerPlayer owner = level.getServer().getPlayerList().getPlayer(id);
+        return owner != null && owner.level() == level && owner.isAlive() && !owner.isSpectator() ? owner : null;
     }
 
     @SubscribeEvent
@@ -625,31 +646,35 @@ public final class SpellWeaver {
         if (!TASKS.isEmpty()) {
             List<Task> due = new ArrayList<>();
             TASKS.removeIf(t -> {
+                if (activeOwner(t.level(), t.owner().getUUID()) != t.owner()) return true;
                 if (--t.delay()[0] > 0) return false;
                 due.add(t);
                 return true;
             });
-            due.forEach(t -> t.run().run());
+            for (Task t : due) {
+                if (activeOwner(t.level(), t.owner().getUUID()) == t.owner()) t.run().run();
+            }
         }
         Iterator<Zone> it = ZONES.iterator();
         while (it.hasNext()) {
             Zone z = it.next();
-            if (--z.ticks()[0] <= 0) {
+            ServerLevel level = z.level();
+            ServerPlayer owner = activeOwner(level, z.owner());
+            if (--z.ticks()[0] <= 0 || owner == null) {
                 it.remove();
                 continue;
             }
             if (z.ticks()[0] % 10 != 0) continue;
-            ServerLevel level = z.level();
             Vec3 c = z.center();
             double r = 3.5 + (z.profile().count - 1);
             for (MagicState.School s : z.profile().essence) {
                 level.sendParticles(particle(s), c.x, c.y + 0.2, c.z, 8, r * 0.5, 0.05, r * 0.5, 0.01);
             }
             if (z.ticks()[0] % 20 != 0) continue;
-            ServerPlayer owner = level.getServer().getPlayerList().getPlayer(z.owner());
             for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(c, c).inflate(r, 2, r),
                     e -> e.isAlive() && e.position().distanceTo(c) <= r && e != owner)) {
-                if (owner == null || SlimeSkills.isFriend(e, owner)) continue;
+                if (z.ticks()[0] <= 0 || activeOwner(level, z.owner()) != owner) break;
+                if (SlimeSkills.isFriend(e, owner)) continue;
                 e.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 30, 2));
                 if (z.profile().damage > 0) strike(level, owner, z.profile(), e, z.profile().damage * 0.35F);
             }
@@ -657,8 +682,23 @@ public final class SpellWeaver {
     }
 
     static void forget(UUID player) {
+        cancelWorldEffects(player);
         WARDS.remove(player);
         HINTED.removeIf(k -> k.startsWith(player + "/"));
+    }
+
+    static void cancelWorldEffects(UUID player) {
+        for (Zone zone : ZONES) {
+            if (zone.owner().equals(player)) zone.ticks()[0] = 0;
+        }
+        TASKS.removeIf(task -> task.owner().getUUID().equals(player));
+    }
+
+    static void clearTransientEffects() {
+        ZONES.clear();
+        TASKS.clear();
+        WARDS.clear();
+        HINTED.clear();
     }
 
     private static final java.util.Set<String> HINTED = new java.util.HashSet<>();
@@ -703,11 +743,11 @@ public final class SpellWeaver {
     /** Agujero negro (vacío + gravedad): traga a los enemigos cercanos durante 3 segundos. */
     static void blackHole(ServerLevel level, ServerPlayer player, Vec3 at, float damage) {
         Vec3 c = at.add(0, 1.5, 0);
-        Fx3D.core(level, c, 10, 1.6, player.getUUID());
+        Fx3D.core(level, c, 10, 1.6, null);
         level.playSound(null, c.x, c.y, c.z, SoundEvents.PORTAL_TRIGGER, SoundSource.PLAYERS, 1.0F, 0.5F);
         for (int k = 0; k < 12; k++) {
             int pulse = k;
-            schedule(1 + k * 5, () -> {
+            schedule(level, player, 1 + k * 5, () -> {
                 level.sendParticles(ParticleTypes.REVERSE_PORTAL, c.x, c.y, c.z, 40, 2.5, 1.5, 2.5, 0.2);
                 for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(c, c).inflate(7),
                         e -> e != player && e.isAlive() && !SlimeSkills.isFriend(e, player))) {
@@ -720,7 +760,6 @@ public final class SpellWeaver {
                     }
                 }
                 if (pulse == 11) {
-                    Fx3D.clearCore(level, player.getUUID());
                     level.sendParticles(ModParticles.SHOCKWAVE.value(), c.x, c.y, c.z, 1, 0, 0, 0, 0);
                     level.playSound(null, c.x, c.y, c.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.0F, 1.6F);
                 }
@@ -746,6 +785,7 @@ public final class SpellWeaver {
             parts.add(spell);
         }
         if (parts.size() + elements.size() == 1) return;
+        if (ordinals.isEmpty()) MagicFavorites.clearWeave(player, slot);
         Magic.setState(player, Magic.state(player).withWoven(slot, parts, elements));
         if (parts.size() + elements.size() > 0) {
             player.sendOverlayMessage(Component.translatable("message.draxatomic.weave_saved", name(parts, elements)).withStyle(ChatFormatting.LIGHT_PURPLE));
