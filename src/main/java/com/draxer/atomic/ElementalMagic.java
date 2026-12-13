@@ -21,12 +21,18 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.attachment.AttachmentType;
+import net.neoforged.neoforge.registries.DeferredHolder;
 
 /**
  * Lo que hace cada elemento al golpear, las debilidades y resistencias de los enemigos y las
  * reacciones entre elementos de un mismo tejido.
  */
 public final class ElementalMagic {
+    private static final int WET_TICKS = 100;
+    private static final DeferredHolder<AttachmentType<?>, AttachmentType<Long>> WET_UNTIL =
+            Mana.ATTACHMENTS.register("wet_until", () -> AttachmentType.builder(() -> 0L).build());
+
     private ElementalMagic() {}
 
     // ================================================================ reacciones
@@ -164,6 +170,21 @@ public final class ElementalMagic {
     /** Efectos de cada elemento sobre quien recibe el golpe. */
     static void onHit(ServerLevel level, ServerPlayer player, LivingEntity e, Set<Element> elements, float damage, float persist) {
         int t = (int) (60 * persist);
+        boolean lightning = elements.contains(Element.LIGHTNING);
+        boolean ice = elements.contains(Element.ICE);
+        boolean water = elements.contains(Element.WATER);
+        boolean reacted = false;
+        if ((lightning || ice) && e.hasData(WET_UNTIL)) {
+            // La marca vive en el objetivo y se retira antes de aplicar cualquier efecto.
+            reacted = e.getData(WET_UNTIL) > level.getGameTime();
+            e.removeData(WET_UNTIL);
+        }
+        // Una fórmula mixta conserva su reacción propia y no se prepara a sí misma.
+        if (water && !lightning && !ice && e.isAlive()) {
+            e.setData(WET_UNTIL, level.getGameTime() + WET_TICKS);
+            level.sendParticles(ParticleTypes.SPLASH, e.getX(), e.getY() + e.getBbHeight() * 0.55, e.getZ(),
+                    10, e.getBbWidth() * 0.3, 0.35, e.getBbWidth() * 0.3, 0.06);
+        }
         boolean rot = elements.contains(Element.POISON) && elements.contains(Element.WITHER);
         for (Element el : elements) {
             switch (el) {
@@ -181,8 +202,15 @@ public final class ElementalMagic {
                     e.push(push.x, 0.6, push.z);
                     e.hurtMarked = true;
                 }
-                case LIGHTNING -> chain(level, player, e, damage * 0.5F, elements.contains(Element.WATER) ? 6 : 2,
-                        elements.contains(Element.WATER) ? 6.0 : 4.0);
+                case LIGHTNING -> {
+                    boolean conductive = water || reacted;
+                    chain(level, player, e, damage * 0.5F, conductive ? 6 : 2, conductive ? 6.0 : 4.0);
+                    if (reacted) {
+                        e.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 30, 5));
+                        level.sendParticles(ParticleTypes.ELECTRIC_SPARK, e.getX(), e.getY() + e.getBbHeight() * 0.55,
+                                e.getZ(), 16, 0.3, 0.35, 0.3, 0.08);
+                    }
+                }
                 case SHADOW -> e.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, t / 2, 0));
                 case LIGHT -> e.addEffect(new MobEffectInstance(MobEffects.GLOWING, t * 2, 0));
                 case SLIME -> e.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, t, 1));
@@ -195,9 +223,12 @@ public final class ElementalMagic {
                     e.hurtMarked = true;
                 }
                 case ICE -> {
-                    e.setTicksFrozen(Math.max(e.getTicksFrozen(), e.getTicksRequiredToFreeze() + t));
-                    e.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, t / 2, 4));
-                    level.sendParticles(ParticleTypes.SNOWFLAKE, e.getX(), e.getY() + 1, e.getZ(), 12, 0.3, 0.5, 0.3, 0.02);
+                    // Si ambas piezas están presentes, Rayo consume la única marca.
+                    boolean frozen = reacted && !lightning && e.canFreeze();
+                    e.setTicksFrozen(Math.max(e.getTicksFrozen(), e.getTicksRequiredToFreeze() + t + (frozen ? 60 : 0)));
+                    e.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, t / 2 + (frozen ? 40 : 0), frozen ? 6 : 4));
+                    level.sendParticles(ParticleTypes.SNOWFLAKE, e.getX(), e.getY() + 1, e.getZ(),
+                            frozen ? 26 : 12, 0.3, 0.5, 0.3, 0.02);
                 }
                 case NATURE -> {
                     e.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 40, 5));

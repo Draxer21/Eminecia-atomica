@@ -9,6 +9,7 @@ import java.util.Set;
 import java.util.UUID;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -20,6 +21,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
@@ -551,8 +553,17 @@ public final class ElementalArts {
         // Arma imbuida: chispas del elemento en la mano.
         Element imbue = imbued(player);
         if (imbue != null && now % 4 == 0) {
-            Vec3 hand = player.position().add(player.getLookAngle().multiply(0.5, 0, 0.5)).add(0, 1.0, 0);
-            level.sendParticles(ElementalMagic.particle(imbue), hand.x, hand.y, hand.z, 1, 0.15, 0.15, 0.15, 0.0);
+            if (!player.getMainHandItem().isEmpty()) {
+                Vec3 forward = Vec3.directionFromRotation(0, player.getYRot());
+                Vec3 side = new Vec3(-forward.z, 0, forward.x);
+                double handSide = player.getMainArm() == HumanoidArm.RIGHT ? 0.34 : -0.34;
+                Vec3 hand = player.getEyePosition().add(0, -0.57, 0)
+                        .add(forward.scale(0.55)).add(side.scale(handSide));
+                level.sendParticles(new DustParticleOptions(imbue.color(), 0.8F), hand.x, hand.y, hand.z,
+                        3, 0.09, 0.11, 0.09, 0);
+                level.sendParticles(ElementalMagic.particle(imbue), hand.x, hand.y, hand.z,
+                        1, 0.08, 0.10, 0.08, 0.01);
+            }
         } else if (imbue == null && IMBUE.remove(player.getUUID()) != null) {
             player.sendOverlayMessage(Component.translatable("arts.draxatomic.imbue_end").withStyle(ChatFormatting.GRAY));
         }
