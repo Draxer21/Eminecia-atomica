@@ -386,6 +386,7 @@ public final class Magic {
             ManaTorrent.stop(player);
             HOLDING.remove(player.getUUID());
             stopProjectionVisual(player.getUUID());
+            SpellWeaver.cancelWorldEffects(player.getUUID());
         }
     }
 
@@ -393,6 +394,7 @@ public final class Magic {
     public static void onProjectionServerStopped(ServerStoppedEvent event) {
         PROJECTION_BEAMS.clear();
         ManaTorrent.clear();
+        SpellWeaver.clearTransientEffects();
     }
 
     private static void changeSpell(ServerPlayer player, MagicState state) {
