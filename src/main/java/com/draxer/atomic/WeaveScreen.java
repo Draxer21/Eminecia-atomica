@@ -269,20 +269,28 @@ public final class WeaveScreen extends Screen {
         }
 
         // Datos del tejido.
-        if (pieces() >= 2) {
+        if (ManaTorrent.matches(draft, draftElements)) {
+            int y = TOP + SpellWeaver.SLOTS * ROW + 10;
+            int ix = colA();
+            ManaPayload mana = ManaPayload.latest;
+            int minimum = ManaTorrent.minimum(mana.max());
+            graphics.text(this.font, Component.translatable("weave.draxatomic.torrent"), ix, y, 0xFFE8E0F0);
+            graphics.text(this.font, Component.literal(fit(Component.translatable("gui.draxatomic.weave.torrent_cost", mana.mana())
+                    .getString(), unit())), ix, y + 11, 0xFF8AF0FF);
+            graphics.text(this.font, Component.translatable("gui.draxatomic.weave.torrent_minimum", minimum), ix, y + 22,
+                    mana.mana() >= minimum ? 0xFFB8F5C4 : 0xFFFF6060);
+            graphics.text(this.font, Component.literal(fit(Component.translatable("gui.draxatomic.weave.torrent_aim")
+                    .getString(), unit())), ix, y + 33, 0xFFB8F5C4);
+        } else if (pieces() >= 2) {
+            boolean creative = minecraft.player != null && minecraft.player.isCreative();
             int min = Mastery.MAX_LEVEL;
-            float cost = 0;
-            for (MagicState.Spell sp : draft) {
-                int lvl = Mastery.level(k.masteryXp(sp));
-                min = Math.min(min, lvl);
-                cost += SpellWeaver.baseCost(sp) * Mastery.costFactor(lvl);
+            if (!creative) {
+                for (MagicState.Spell sp : draft) min = Math.min(min, Mastery.level(k.masteryXp(sp)));
+                for (Element e : draftElements) min = Math.min(min, Mastery.level(els.masteryXp(e)));
             }
-            for (Element e : draftElements) {
-                int lvl = Mastery.level(els.masteryXp(e));
-                min = Math.min(min, lvl);
-                cost += e.cost() * Mastery.costFactor(lvl);
-            }
-            cost *= SpellWeaver.costMultiplier(pieces());
+            MagicPayloads.Sync sync = MagicPayloads.Sync.latest;
+            int cost = creative ? 0 : SpellWeaver.cost(draft, draftElements, sync.level(MagicState.Upgrade.EFFICIENCY),
+                    sync.on(MagicState.Spell.AWAKENING), sp -> Mastery.level(k.masteryXp(sp)), e -> Mastery.level(els.masteryXp(e)));
             int cap = SpellWeaver.capacity(min);
             float chance = SpellWeaver.chance(pieces(), min, k.stability());
             int y = TOP + SpellWeaver.SLOTS * ROW + 10;
@@ -293,7 +301,7 @@ public final class WeaveScreen extends Screen {
                     ix, y + 11, pieces() > cap ? 0xFFFF6060 : 0xFFB8F5C4);
             int color = chance >= 0.9F ? 0xFFB8F5C4 : chance >= 0.5F ? 0xFFFFD54A : 0xFFFF6060;
             graphics.text(this.font, Component.translatable("gui.draxatomic.weave.chance", Math.round(chance * 100)), ix, y + 22, color);
-            graphics.text(this.font, Component.translatable("gui.draxatomic.weave.cost", Math.round(cost)), ix, y + 33, 0xFF8AF0FF);
+            graphics.text(this.font, Component.translatable("gui.draxatomic.weave.cost", cost), ix, y + 33, 0xFF8AF0FF);
             if (chance < 0.5F) {
                 graphics.text(this.font, Component.literal(fit(Component.translatable("gui.draxatomic.weave.danger").getString(), unit())), ix, y + 44, 0xFFFF6060);
             }

@@ -34,9 +34,15 @@ public final class SkillScreen extends Screen {
     }
 
     private static final int TOP = 48;
+    private static final Component MEDITATION = Component.translatable("gui.draxatomic.meditation.short");
 
+    private boolean meditationHovered(double x, double y) {
+        return x >= left() + W - font.width(MEDITATION) && x < left() + W && y >= TOP - 13 && y < TOP - 2;
+    }
+
+    /** Juramentos: alineado a la derecha de la columna de hechizos (la izquierda es del Control de Proyección). */
     private int vowX() {
-        return left() + this.font.width(Component.translatable("gui.draxatomic.skills.weave")) + 12;
+        return right() + W - this.font.width(Component.translatable("gui.draxatomic.skills.vows"));
     }
 
     /** Separación entre mejoras: se aprieta si no caben en la pantalla. */
@@ -57,6 +63,10 @@ public final class SkillScreen extends Screen {
                 return true;
             }
         }
+        if (meditationHovered(mx, my)) {
+            minecraft.gui.setScreen(new MeditationScreen(this));
+            return true;
+        }
         if (mx >= left() && mx < left() + this.font.width(Component.translatable("gui.draxatomic.skills.weave")) && my >= TOP - 13 && my < TOP - 2) {
             net.minecraft.client.Minecraft.getInstance().gui.setScreen(new WeaveScreen(this));
             return true;
@@ -64,6 +74,11 @@ public final class SkillScreen extends Screen {
         int vx = vowX();
         if (mx >= vx && mx < vx + this.font.width(Component.translatable("gui.draxatomic.skills.vows")) && my >= TOP - 13 && my < TOP - 2) {
             net.minecraft.client.Minecraft.getInstance().gui.setScreen(new VowScreen(this));
+            return true;
+        }
+        if (mx >= right() && mx < right() + this.font.width(Component.translatable("gui.draxatomic.control.title"))
+                && my >= TOP - 13 && my < TOP - 2) {
+            net.minecraft.client.Minecraft.getInstance().gui.setScreen(new ProjectionControlScreen(this));
             return true;
         }
         MagicState.Spell[] spells = MagicState.Spell.values();
@@ -161,12 +176,18 @@ public final class SkillScreen extends Screen {
         boolean weaveHover = mouseX >= left() && mouseX < left() + this.font.width(weaveLabel) && mouseY >= TOP - 13 && mouseY < TOP - 2;
         graphics.text(this.font, weaveLabel, left(), TOP - 12, weaveHover ? 0xFFFFF0A0 : 0xFFFFD54A);
         if (weaveHover) tip.add(Component.translatable("gui.draxatomic.skills.weave_tip"));
-        // Juramentos: a la derecha del Telar.
+        // Juramentos: al final de la columna de hechizos.
         Component vowLabel = Component.translatable("gui.draxatomic.skills.vows");
         int vx = vowX();
         boolean vowHover = mouseX >= vx && mouseX < vx + this.font.width(vowLabel) && mouseY >= TOP - 13 && mouseY < TOP - 2;
         graphics.text(this.font, vowLabel, vx, TOP - 12, vowHover ? 0xFFFFB0B0 : 0xFFE07070);
         if (vowHover) tip.add(Component.translatable("gui.draxatomic.skills.vows_tip"));
+        graphics.text(font, MEDITATION, left() + W - font.width(MEDITATION), TOP - 12,
+                meditationHovered(mouseX, mouseY) ? 0xFFFFF0A0 : 0xFFFFD54A);
+        Component controlLabel = Component.translatable("gui.draxatomic.control.title");
+        boolean controlHover = mouseX >= right() && mouseX < right() + font.width(controlLabel)
+                && mouseY >= TOP - 13 && mouseY < TOP - 2;
+        graphics.text(font, controlLabel, right(), TOP - 12, controlHover ? 0xFFFFF0A0 : 0xFFFFD54A);
         graphics.centeredText(this.font, Component.translatable("gui.draxatomic.skills.keys"), this.width / 2, this.height - 14, 0xFF8A8098);
         if (!tip.isEmpty()) {
             int w = 0;

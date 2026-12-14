@@ -163,8 +163,10 @@ Las integrantes de la Shadow Garden ahora usan los nombres de las Siete Sombras:
 ## Usar los elementos (artes, imbuir, pasivas y despertar)
 Además de tejerse en el Telar, cada elemento que conoces se usa directo:
 
+- **Reacciones entre golpes.** Agua deja al objetivo Mojado durante 5 s. Unas gotas azules indican cuánto dura la oportunidad: desaparecen al vencer la marca o al consumirla. Rayo y Hielo pueden gastarla aunque los lance otro jugador o lleguen de un arma imbuida. Rayo amplía la cadena y ralentiza al objetivo. Hielo prolonga la congelación en objetivos que admiten ese efecto. Si el golpe lleva ambos elementos, Rayo tiene prioridad.
+
 - **Artes elementales (X).** Cada elemento tiene su propio ataque: Lanza de fuego (atraviesa y quema), Chorro (empuja y apaga el fuego), Púas de tierra (lanzan hacia arriba donde miras), Ráfaga (te impulsa y barre), Rayo encadenado, Paso sombra (teletransporte corto), Destello (ciega y cura a ti y a tus aliados), Látigo de slime (atrae al objetivo), Nube venenosa, Marchitar, Grieta del vacío, Pozo de gravedad (atrae y aplasta), Rayo de éter (ignora resistencias y devuelve poder), y las fusiones: Campo helado, Raíces, Esquirlas, Onda sónica, Detener el tiempo y Caos (un arte al azar). **Shift+X** cambia de elemento (empieza en tu afinidad). Cuestan 10 de poder (menos con maestría), escalan con la maestría del elemento, aplican debilidades y reacciones, y suben su maestría.
-- **Imbuir el arma (C).** Por 20 de poder, tus golpes cuerpo a cuerpo llevan el elemento elegido durante 30 s (+3 s por nivel de maestría): suman daño según las debilidades del enemigo y aplican el efecto del elemento (quemar, ralentizar, encadenar rayos…).
+- **Imbuir el arma (C).** Por 20 de poder, tus golpes cuerpo a cuerpo llevan el elemento elegido durante 30 s (+3 s por nivel de maestría): suman daño según las debilidades del enemigo y aplican el efecto del elemento (quemar, ralentizar, encadenar rayos…). El arma emite partículas del elemento y el indicador de la esquina inferior derecha muestra su nombre y los segundos restantes.
 - **Pasiva de afinidad (siempre activa).** Fuego: inmune al fuego. Agua: respirar bajo el agua y nadar rápido. Tierra: resistencia. Viento: velocidad y mitad de daño por caída. Rayo: prisa. Sombra: visión nocturna e invisible al agacharte en la oscuridad. Luz: regeneración bajo el sol. Slime: salto y sin daño por caída. Veneno y wither: inmune a su efecto. Vacío: menos daño mágico. Gravedad: sin daño por caída y caes lento agachado. Éter: más regeneración de poder. Desde maestría 5 la pasiva se hace más fuerte.
 - **Despertar elemental (Shift+C, maestría 10).** Por 50 de poder, 20 s de aura del elemento: daña a los enemigos cercanos cada segundo, tus golpes y artes llevan el elemento (artes a mitad de costo y +30 % de daño) y tienes su pasiva. Al terminar estalla en una explosión del elemento. Se recarga en 3 minutos.
 
@@ -244,6 +246,18 @@ El poder ya no sale de la nada: cada lugar tiene una **densidad de maná** (1 es
 
 **Círculos mágicos:** cada hechizo, arte y tejido dibuja su círculo de luz delante tuyo, del color de su elemento o escuela. Un tejido muestra un anillo por pieza (hasta 4) y una estrella con más puntas cuantas más piezas tenga. Con Ocultamiento de maná activo no se dibuja.
 
+## Torrente de Maná
+
+Combina solo **Proyección + Sobrecarga** en el Telar y guarda la fórmula. Pulsa **R** para gastar toda tu reserva de golpe. Necesitas al menos 30 de maná o un tercio de tu reserva máxima si es mayor. Dirige el haz con la mira hasta que se apague (hasta 3 s con la reserva llena). La recarga se reanuda al terminar.
+
+## Control de Proyección
+
+Con maestría 10 en Proyección, abre **K → Control de Proyección**. **Reserva** gasta como máximo un nivel de compresión por toque o canalización. **Guiado** actualiza el haz con mayor frecuencia al mantener R. Puedes volver a **Estándar** en el mismo menú. La elección se guarda con el personaje.
+
+## Favoritos de magia
+
+Abre el menú con **G**, elige un espacio y asigna un hechizo conocido o un tejido. Usa **F6–F9** para seleccionar directamente los cuatro espacios y **R** para lanzar. Las teclas se pueden cambiar en Controles. Los favoritos se guardan con el personaje.
+
 ## Grimorios, maestría y telar de hechizos
 
 - **Se empieza sin hechizos.** Al entrar por primera vez recibes un grimorio común de una escuela al azar. Los mundos anteriores conservan todo lo aprendido. La pantalla K muestra bloqueados (⊘) los hechizos que aún no conoces y qué grimorio los enseña.
@@ -285,6 +299,7 @@ Los textos (incluida la frase) están en `assets/draxatomic/lang/*.json`.
 ## Historial
 
 - 0.11.0: domo de barrera al cargar los Atomic (marca el área exacta); carga más corta (1,5 s) y más alcance (Atomic 48, hasta 160 con mejoras y compresión); tallado del cráter más rápido.
+- 0.32.0: incluye los PR #5 y #6 (reacciones entre golpes con Mojado, favoritos con G y F6–F9, Torrente de Maná, Control de Proyección e imbuición visible, meditación enfocada).
 - 0.32.0: el cuerpo del mago: canto con Shift + mantener R (hasta 3 versos, +30 % cada uno, se rompe con un golpe), fatiga que baja la recarga y, al 100 %, desborda el siguiente hechizo al doble con un estallido que también te daña, y juramentos (6, hasta 2 a la vez) que dan poder a cambio de restricciones; romperlos sella la magia un día.
 - 0.31.0: el mundo tiene maná: líneas ley y nodos de maná (recarga y compresión más rápidas, columna de luz), zonas que se agotan si gastas mucho en el mismo lugar, biomas con más o menos maná, y el clima, la hora, la luna y la dimensión cambian la fuerza de cada elemento; círculos mágicos al lanzar; Detección de maná indica la densidad y el nodo más cercano; `/draxatomic node`.
 - 0.30.0: los elementos cambian el terreno: el fuego enciende, el agua apaga y enfría la lava, el hielo congela el agua, la tierra levanta púas y muros (mirando al suelo), el rayo activa pararrayos, la naturaleza y el tiempo hacen crecer los cultivos, el vacío abre grietas temporales, el sonido rompe el vidrio y el metal atrae los objetos; las reacciones dejan lodo, magma, vapor y cráteres. Lo construido o borrado vuelve solo.

@@ -56,7 +56,11 @@ public final class Magic {
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<MagicState>> STATE = Mana.ATTACHMENTS.register("magic",
             () -> AttachmentType.builder(() -> MagicState.EMPTY).serialize(MagicState.CODEC).copyOnDeath().build());
 
-    static void init() {}
+    static void init() {
+        MagicFavorites.init();
+        ProjectionControl.init();
+        Progression.init();
+    }
 
     private static final int COMPRESS_COST = 40;
     /** Experiencia mágica por punto de habilidad. */
@@ -114,7 +118,8 @@ public final class Magic {
             for (MagicState.Spell part : parts) woven.add(part.ordinal());
             for (Element e : elements) woven.add(SpellWeaver.ELEMENT_OFFSET + e.ordinal());
         }
-        PacketDistributor.sendToPlayer(player, new MagicPayloads.Knowledge(s.stability(), s.weave(), mastery, woven));
+        PacketDistributor.sendToPlayer(player, new MagicPayloads.Knowledge(s.stability(), s.weave(), mastery,
+                woven, MagicFavorites.sync(player), ProjectionControl.get(player).ordinal(), Progression.meditationFocus(player)));
         int known = 0;
         List<Integer> elementMastery = new ArrayList<>();
         for (Element e : Element.values()) {
@@ -138,9 +143,13 @@ public final class Magic {
     /** Costo real: con Eficiencia y el Despertar. */
     public static int cost(Player player, int base) {
         MagicState s = state(player);
-        double c = base * (1.0 - efficiency(s.level(MagicState.Upgrade.EFFICIENCY)));
-        if (s.on(MagicState.Spell.AWAKENING)) c *= 0.5;
-        c *= MageBody.costFactor(player);
+        return (int) Math.ceil(cost(base, s.level(MagicState.Upgrade.EFFICIENCY), s.on(MagicState.Spell.AWAKENING))
+                * MageBody.costFactor(player));
+    }
+
+    static int cost(int base, int efficiencyLevel, boolean awakened) {
+        double c = base * (1.0 - efficiency(efficiencyLevel));
+        if (awakened) c *= 0.5;
         return (int) Math.ceil(c);
     }
 
@@ -266,11 +275,16 @@ public final class Magic {
     }
 
     public static float consumeCompression(ServerPlayer player) {
+        return consumeCompression(player, Integer.MAX_VALUE);
+    }
+
+    private static float consumeCompression(ServerPlayer player, int limit) {
         float body = MageBody.release(player); // canto y desborde
         MagicState s = state(player);
         if (s.compression() <= 0) return body;
-        float mult = (1.0F + 0.6F * s.compression()) * body;
-        set(player, s.withCompression(0));
+        int spent = Math.min(s.compression(), limit);
+        float mult = (1.0F + 0.6F * spent) * body;
+        set(player, s.withCompression(s.compression() - spent));
         ServerLevel level = (ServerLevel) player.level();
         Vec3 front = player.getEyePosition().add(player.getLookAngle().scale(2.5));
         level.sendParticles(ParticleTypes.SONIC_BOOM, front.x, front.y - 0.3, front.z, 1, 0, 0, 0, 0);
@@ -319,12 +333,12 @@ public final class Magic {
                 if (at < spells) {
                     MagicState.Spell spell = MagicState.Spell.values()[at];
                     if (!knows(player, spell)) return;
-                    set(player, s.withSpell(spell.ordinal()));
+                    changeSpell(player, s.withSpell(spell.ordinal()));
                     player.sendOverlayMessage(spellLine(player, spell));
                 } else {
                     int slot = at - spells;
                     if (s.wovenSize(slot) < 2) return;
-                    set(player, s.withWeave(slot));
+                    changeSpell(player, s.withWeave(slot));
                     player.sendOverlayMessage(Component.literal("✧ ").append(SpellWeaver.name(s.woven(slot), s.wovenElements(slot)))
                             .append(Component.literal(" · " + SpellWeaver.cost(player, s.woven(slot), s.wovenElements(slot))))
                             .withStyle(ChatFormatting.LIGHT_PURPLE));
@@ -332,30 +346,42 @@ public final class Magic {
             }
             case MagicPayloads.SELECT -> {
                 if (arg >= 100) {
-                    if (s.wovenSize(arg - 100) >= 2) set(player, s.withWeave(arg - 100));
+                    if (s.wovenSize(arg - 100) >= 2) changeSpell(player, s.withWeave(arg - 100));
                 } else {
-                    set(player, s.withSpell(MagicState.Spell.of(arg).ordinal()));
+                    changeSpell(player, s.withSpell(MagicState.Spell.of(arg).ordinal()));
                 }
             }
+            case MagicPayloads.SELECT_FAVORITE -> MagicFavorites.select(player, arg);
+            case MagicPayloads.SELECT_CONTROL -> ProjectionControl.select(player, arg);
+            case MagicPayloads.SELECT_MEDITATION_FOCUS -> Progression.selectMeditationFocus(player, arg);
             case MagicPayloads.CAST -> {
+                if (ManaTorrent.active(player)) return;
                 if (s.weave() >= 0) SpellWeaver.cast(player, s.weave());
-                else cast(player, MagicState.Spell.of(s.spell()));
+                else if (arg == 1 && s.spell() == MagicState.Spell.PROJECTION.ordinal()
+                        && ProjectionControl.get(player) != ProjectionControl.STANDARD) {
+                    HOLDING.put(player.getUUID(), new Hold(new int[] {0}, new float[] {1}, true));
+                } else cast(player, MagicState.Spell.of(s.spell()));
             }
             case MagicPayloads.HOLD_START -> {
                 if (arg == 1) {
                     MageBody.startChant(player);
                     return;
                 }
+                if (ManaTorrent.active(player)) return;
                 stopProjectionVisual(player.getUUID());
-                HOLDING.put(player.getUUID(), new Hold(new int[] {0}, new float[] {0}));
+                HOLDING.computeIfAbsent(player.getUUID(), id -> new Hold(new int[] {0}, new float[] {1}, false));
             }
             case MagicPayloads.HOLD_STOP -> {
                 if (arg == 1) {
                     MageBody.finishChant(player);
                     return;
                 }
-                HOLDING.remove(player.getUUID());
-                stopProjectionVisual(player.getUUID());
+                Hold hold = HOLDING.remove(player.getUUID());
+                if (!ManaTorrent.active(player)) stopProjectionVisual(player.getUUID());
+                if (hold != null && hold.controlled() && hold.ticks()[0] < HOLD_DELAY
+                        && s.weave() < 0 && s.spell() == MagicState.Spell.PROJECTION.ordinal() && player.isAlive()) {
+                    cast(player, MagicState.Spell.PROJECTION);
+                }
             }
             case MagicPayloads.COMPRESS_START -> {
                 if (MageBody.canCompress(player)) COMPRESSING.put(player.getUUID(), 0);
@@ -371,21 +397,46 @@ public final class Magic {
     @SubscribeEvent
     public static void onProjectionOwnerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
+            ManaTorrent.stop(player);
             HOLDING.remove(player.getUUID());
             stopProjectionVisual(player.getUUID());
             Mastery.forget(player.getUUID());
             SpellWeaver.forget(player.getUUID());
+            Progression.resetMeditation(player);
         }
     }
 
     @SubscribeEvent
     public static void onProjectionOwnerChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) stopProjectionVisual(player.getUUID());
+        if (event.getEntity() instanceof ServerPlayer player) {
+            ManaTorrent.stop(player);
+            HOLDING.remove(player.getUUID());
+            stopProjectionVisual(player.getUUID());
+            SpellWeaver.cancelWorldEffects(player.getUUID());
+            Progression.resetMeditation(player);
+        }
     }
 
     @SubscribeEvent
     public static void onProjectionServerStopped(ServerStoppedEvent event) {
         PROJECTION_BEAMS.clear();
+        ManaTorrent.clear();
+        SpellWeaver.clearTransientEffects();
+        Progression.clearMeditation();
+    }
+
+    private static void changeSpell(ServerPlayer player, MagicState state) {
+        if (HOLDING.containsKey(player.getUUID()) && HOLDING.get(player.getUUID()).controlled()) {
+            selectWithStoppedChannel(player, state);
+        } else {
+            set(player, state);
+        }
+    }
+
+    static void selectWithStoppedChannel(ServerPlayer player, MagicState state) {
+        HOLDING.remove(player.getUUID());
+        if (!ManaTorrent.active(player)) stopProjectionVisual(player.getUUID());
+        set(player, state);
     }
 
     private static Component spellLine(Player player, MagicState.Spell spell) {
@@ -469,7 +520,7 @@ public final class Magic {
         switch (spell) {
             case SHADOW_STEP -> shadowStep(level, player);
             case PROJECTION -> projection(level, player);
-            case COUNTER -> openCounter(level, player, 14, false);
+            case COUNTER -> openCounter(level, player, Mastery.level(player, spell) >= Mastery.MAX_LEVEL ? 24 : 14, false);
             case SLIME_PLATFORM -> platform(level, player);
             case MANA_SENSE -> sense(level, player);
             case SLIME_FORGE -> forge(level, player);
@@ -614,7 +665,12 @@ public final class Magic {
 
     /** Proyección: un rayo de poder condensado que atraviesa todo en línea recta. */
     private static void projection(ServerLevel level, ServerPlayer player) {
-        projection(level, player, consumeCompression(player) * power(player, MagicState.Spell.PROJECTION), false);
+        projection(level, player, projectionCompression(player) * power(player, MagicState.Spell.PROJECTION), false);
+    }
+
+    private static float projectionCompression(ServerPlayer player) {
+        return ProjectionControl.get(player) == ProjectionControl.RESERVE
+                ? consumeCompression(player, 1) : consumeCompression(player);
     }
 
     /**
@@ -622,17 +678,23 @@ public final class Magic {
      * sin el estallido final ni el sonido fuerte en cada pulso).
      */
     static void projection(ServerLevel level, ServerPlayer player, float mult, boolean channel) {
+        projection(level, player, mult, channel, false);
+    }
+
+    static BlockHitResult projectionImpact(ServerLevel level, ServerPlayer player, Vec3 from, Vec3 look) {
+        Vec3 to = from.add(look.scale(48 * reach(player)));
+        return level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+    }
+
+    private static void projection(ServerLevel level, ServerPlayer player, float mult, boolean channel, boolean guidance) {
         Vec3 look = player.getLookAngle();
         Vec3 from = player.getEyePosition().add(0, -0.2, 0);
-        double range = 48 * reach(player);
-        Vec3 to = from.add(look.scale(range));
-        BlockHitResult hit = level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-        if (hit.getType() != HitResult.Type.MISS) to = hit.getLocation();
-        double length = from.distanceTo(to);
+        BlockHitResult hit = projectionImpact(level, player, from, look);
+        Vec3 to = hit.getLocation();
         double width = 0.6 + 0.25 * (mult - 1);
         // La apariencia no altera el ancho de impacto ni la frecuencia de daño.
         // En canalización se dibuja un pulso cada cuatro ticks, no en cada golpe.
-        if (!channel || player.tickCount % 4 < 2) {
+        if (!channel || guidance || player.tickCount % 4 < 2) {
             projectionVisual(level, player, from, to, mult, channel, hit.getType() != HitResult.Type.MISS);
         }
         AABB box = new AABB(from, to).inflate(width + 1);
@@ -666,6 +728,11 @@ public final class Magic {
     /** Actualiza un único estado visual por jugador; no modifica el pulso de daño ni su alcance. */
     private static void projectionVisual(ServerLevel level, ServerPlayer player, Vec3 from, Vec3 to, float mult,
                                          boolean channel, boolean impact) {
+        updateProjectionVisual(level, player, from, to, projectionVisualRadius(mult), channel, impact);
+    }
+
+    static void updateProjectionVisual(ServerLevel level, ServerPlayer player, Vec3 from, Vec3 to, float radius,
+                                       boolean channel, boolean impact) {
         UUID id = player.getUUID();
         ProjectionBeamEntity beam = PROJECTION_BEAMS.get(id);
         if (beam != null && (beam.isRemoved() || beam.level() != level)) {
@@ -676,20 +743,20 @@ public final class Magic {
         if (beam == null) {
             beam = ShadowGarden.PROJECTION_BEAM.value().create(level, EntitySpawnReason.TRIGGERED);
             if (beam == null) return;
-            beam.configure(id, from, to, projectionVisualRadius(mult), channel, impact);
+            beam.configure(id, from, to, radius, channel, impact);
             if (!level.addFreshEntity(beam)) return;
             PROJECTION_BEAMS.put(id, beam);
             return;
         }
 
-        beam.configure(id, from, to, projectionVisualRadius(mult), channel, impact);
+        beam.configure(id, from, to, radius, channel, impact);
     }
 
     private static float projectionVisualRadius(float mult) {
         return (float) Math.min(0.55, 0.25 + 0.02 * Math.max(0, mult - 1));
     }
 
-    private static void stopProjectionVisual(UUID id) {
+    static void stopProjectionVisual(UUID id) {
         ProjectionBeamEntity beam = PROJECTION_BEAMS.remove(id);
         if (beam != null && !beam.isRemoved()) beam.discard();
     }
@@ -702,7 +769,7 @@ public final class Magic {
     // ---------------------------------------------------------------- hechizos continuos
 
     /** Tecla de lanzar mantenida: ticks y multiplicador de compresión tomado al empezar. */
-    private record Hold(int[] ticks, float[] mult) {}
+    private record Hold(int[] ticks, float[] mult, boolean controlled) {}
 
     private static final Map<UUID, Hold> HOLDING = new HashMap<>();
     /** Ticks que hay que mantener la tecla para que el hechizo pase a ser continuo (un toque es un lanzamiento normal). */
@@ -717,6 +784,11 @@ public final class Magic {
         Hold hold = HOLDING.get(player.getUUID());
         if (hold == null) return;
         MagicState.Spell spell = MagicState.Spell.of(state(player).spell());
+        if (!player.isAlive() || hold.controlled() && (spell != MagicState.Spell.PROJECTION || state(player).weave() >= 0)) {
+            HOLDING.remove(player.getUUID());
+            stopProjectionVisual(player.getUUID());
+            return;
+        }
         if (state(player).weave() >= 0 || spell != MagicState.Spell.PROJECTION && spell != MagicState.Spell.SHADOW_STEP) {
             stopProjectionVisual(player.getUUID());
             return;
@@ -725,12 +797,21 @@ public final class Magic {
         int t = ++hold.ticks()[0];
         if (t < HOLD_DELAY) return;
         if (t == HOLD_DELAY) {
-            hold.mult()[0] = consumeCompression(player);
+            if (!hold.controlled()) {
+                hold.mult()[0] = spell == MagicState.Spell.PROJECTION ? projectionCompression(player) : consumeCompression(player);
+            }
             player.sendOverlayMessage(Component.translatable("message.draxatomic.channel",
                     Component.translatable("spell.draxatomic." + spell.id())).withStyle(ChatFormatting.LIGHT_PURPLE));
         }
         float comp = hold.mult()[0];
         if (spell == MagicState.Spell.PROJECTION) {
+            boolean guidance = hold.controlled() && ProjectionControl.get(player) == ProjectionControl.GUIDANCE;
+            if (guidance && t % 2 != 0) {
+                Vec3 from = player.getEyePosition().add(0, -0.2, 0);
+                BlockHitResult hit = projectionImpact(level, player, from, player.getLookAngle());
+                projectionVisual(level, player, from, hit.getLocation(), comp * power(player, spell), true,
+                        hit.getType() != HitResult.Type.MISS);
+            }
             if (t % 2 != 0) return;
             int cost = Math.max(1, spellCost(player, spell) / 8);
             if (!Mana.spend(player, cost)) {
@@ -739,7 +820,11 @@ public final class Magic {
                 stopProjectionVisual(player.getUUID());
                 return;
             }
-            projection(level, player, comp * power(player, MagicState.Spell.PROJECTION), true);
+            if (hold.controlled() && t == HOLD_DELAY) {
+                hold.mult()[0] = projectionCompression(player);
+                comp = hold.mult()[0];
+            }
+            projection(level, player, comp * power(player, MagicState.Spell.PROJECTION), true, guidance);
         } else {
             if ((t - HOLD_DELAY) % 8 != 0) return;
             int cost = spellCost(player, spell);
@@ -850,6 +935,7 @@ public final class Magic {
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         ServerLevel level = (ServerLevel) player.level();
+        ManaTorrent.tick(level, player);
         compressionTick(level, player);
         flightTick(level, player);
         holdTick(level, player);
