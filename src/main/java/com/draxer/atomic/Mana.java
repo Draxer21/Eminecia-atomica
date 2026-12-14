@@ -84,10 +84,12 @@ public final class Mana {
             Mastery.gain(player, MagicState.Spell.OVERLOAD, 3.0F * hp, null);
             player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
                     net.minecraft.sounds.SoundEvents.WITHER_HURT, net.minecraft.sounds.SoundSource.PLAYERS, 0.5F, 1.6F);
+            ManaWorld.deplete(player, amount);
             Magic.addXp(player, amount);
             return true;
         }
         set(player, current - amount);
+        ManaWorld.deplete(player, amount);
         Magic.addXp(player, amount);
         Progression.dailyProgress(player, Progression.Daily.SPEND, amount);
         return true;
@@ -99,6 +101,7 @@ public final class Mana {
         int current = get(player);
         if (current < amount) return false;
         set(player, current - amount);
+        ManaWorld.deplete(player, amount);
         // La compresión y los hechizos sostenidos también entrenan la magia.
         Magic.addXp(player, amount);
         return true;
@@ -168,7 +171,7 @@ public final class Mana {
             return;
         }
         if (player.isUsingItem() && player.getUseItem().getItem() instanceof SlimeSwordItem) return; // no recarga mientras canaliza
-        int regen = regenPerSecond(player);
+        int regen = ManaWorld.scaleRegen(player, regenPerSecond(player));
         if (current < max && regen > 0) {
             // Medio segundo de recarga; los impares se reparten entre ticks pares e impares.
             int half = regen / 2 + ((regen % 2 == 1 && player.tickCount % 20 == 0) ? 1 : 0);

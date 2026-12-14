@@ -73,6 +73,18 @@ public final class DraxCommands {
                                 .then(Commands.literal("sanctuary").executes(c -> locate(c.getSource(), CityLayout.Kind.SANCTUARY, true)))
                                 .then(Commands.literal("lawless").executes(c -> locate(c.getSource(), CityLayout.Kind.LAWLESS, true)))
                                 .then(Commands.literal("cult_base").executes(c -> locate(c.getSource(), CityLayout.Kind.CULT_BASE, true)))))
+                .then(Commands.literal("node").executes(c -> {
+                    // Creativo: te lleva al nodo de maná más cercano (para probar).
+                    ServerPlayer player = creative(c.getSource());
+                    if (player == null) return 0;
+                    net.minecraft.server.level.ServerLevel level = (net.minecraft.server.level.ServerLevel) player.level();
+                    net.minecraft.world.phys.Vec3 node = ManaWorld.nearestNode(level, player.getX(), player.getZ());
+                    level.getChunk(net.minecraft.core.BlockPos.containing(node.x, 0, node.z));
+                    int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) Math.floor(node.x), (int) Math.floor(node.z));
+                    player.teleportTo(node.x, y + 1, node.z);
+                    player.sendSystemMessage(ManaWorld.report(player));
+                    return 1;
+                }))
                 .then(Commands.literal("daily").executes(c -> {
                     if (!(c.getSource().getEntity() instanceof ServerPlayer p)) return 0;
                     p.sendSystemMessage(Progression.dailyLine(p));

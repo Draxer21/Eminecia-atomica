@@ -189,6 +189,7 @@ public final class SpellWeaver {
         p.damage *= 1.0F + 0.15F * elements.size();
         Element affinity = Magic.state(player).affinityElement();
         if (affinity != null && p.elements.contains(affinity)) p.damage *= 1.25F;
+        p.damage *= ManaWorld.weaveFactor(player, p.elements);
         if (p.has(MagicState.Spell.OVERLOAD)) p.damage *= 1.8F;
         if (p.has(MagicState.Spell.AWAKENING)) {
             p.damage *= 1.2F;
@@ -278,6 +279,12 @@ public final class SpellWeaver {
         }
         if (!p.has(MagicState.Spell.CONCEAL)) {
             level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.EVOKER_CAST_SPELL, SoundSource.PLAYERS, 0.9F, 1.4F - pieces * 0.08F);
+        }
+        if (!p.has(MagicState.Spell.CONCEAL)) {
+            List<Integer> colors = new java.util.ArrayList<>();
+            for (Element e : elements) colors.add(e.color());
+            for (MagicState.Spell s : parts) colors.add(s.school().color());
+            MagicCircle.weave(level, player, colors, pieces);
         }
         unleash(level, player, p);
         if (p.echo) schedule(20, () -> {

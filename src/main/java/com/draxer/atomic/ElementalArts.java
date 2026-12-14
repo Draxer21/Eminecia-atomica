@@ -116,6 +116,7 @@ public final class ElementalArts {
         float p = Mastery.powerFactor(Mastery.level(player, e));
         if (Magic.state(player).affinityElement() == e) p *= 1.25F;
         if (awakened(player) == e) p *= 1.3F;
+        p *= ManaWorld.elementFactor(player, e);
         return p;
     }
 
@@ -171,6 +172,7 @@ public final class ElementalArts {
         ServerLevel level0 = (ServerLevel) player.level();
         float damage = 5.0F * power(player, e) * (e.fused() ? 1.3F : 1.0F);
         Element actual = e == Element.CHAOS ? randomBase(player) : e;
+        MagicCircle.cast(level0, player, actual.color());
         art(level0, player, actual, e, damage);
         Mastery.gain(player, e, 0.5F, null);
     }

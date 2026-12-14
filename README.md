@@ -1,6 +1,6 @@
 # Drax Atomic
 
-Mod de NeoForge para Minecraft 26.2 (versión del mod 0.30.0).
+Mod de NeoForge para Minecraft 26.2 (versión del mod 0.31.0).
 
 ## Poder mágico
 
@@ -194,6 +194,36 @@ Reacciones: **Vapor** evapora el agua 15 s, **Lodo** convierte la tierra en barr
 
 Lo que se construye o se borra siempre vuelve a como estaba, y nunca se tocan cofres, hornos ni otros bloques con contenido. Dentro de las ciudades del mod solo ocurren los cambios temporales. Todo se puede ajustar en la sección `elemental_terrain` de la configuración: `enabled`, `permanentChanges` y `permanentInCities`.
 
+## El maná del mundo
+
+El poder ya no sale de la nada: cada lugar tiene una **densidad de maná** (1 es lo normal) que multiplica la recarga y acelera o frena la compresión.
+
+- **Líneas ley:** ríos de maná invisibles que cruzan el mundo en una red ondulada, una cada 384 bloques en cada eje. Sobre ellas la recarga sube hasta ×2,2 y ves chispas en el suelo cada tanto.
+- **Nodos de maná:** donde se cruzan dos líneas. Densidad 3 (recarga triple, compresión el doble de rápida) y una columna de luz que se ve desde 64 bloques. Gastar ahí casi no los agota.
+- **Zonas agotadas:** todo el poder que gastas seca un poco el chunk donde estás; si gastas mucho en el mismo lugar, la recarga cae y llueve ceniza. Se recupera solo en unos minutos, así que en peleas largas conviene moverse.
+- **Biomas:** los campos de champiñones (×1,6), la Oscuridad profunda (×1,5) y los cerezos, bosques de flores y cuevas frondosas (×1,3) tienen más maná; el desierto y las badlands, menos (×0,8). El End tiene más (×1,3) y el Nether, menos y sin líneas ley.
+- **Detección de maná** dice la densidad donde estás, si es línea ley o nodo, y a cuántos bloques y en qué dirección está el nodo más cercano.
+
+**El entorno cambia la fuerza de cada elemento** (artes, tejidos e imbuir):
+
+| Elemento | Más fuerte | Más débil |
+|---|---|---|
+| Fuego | Nether ×1,3, biomas cálidos ×1,2 | Lluvia ×0,8, bajo el agua ×0,5, frío ×0,85 |
+| Agua | Lluvia ×1,25, bajo el agua ×1,3 | Nether ×0,5, calor ×0,85 |
+| Hielo | Biomas fríos ×1,3 | Nether ×0,5, calor ×0,8 |
+| Rayo | Tormenta ×1,5, lluvia ×1,2, bajo el agua ×1,2 | |
+| Viento | Tormenta ×1,25, sobre la altura 120 ×1,2 | |
+| Tierra y metal | Bajo la altura 40 ×1,15 | |
+| Naturaleza | De día al aire libre ×1,15 | Nether y End ×0,7 |
+| Luz | De día ×1,2 | De noche ×0,85 |
+| Sombra | De noche ×1,2, luna nueva ×1,3 más | De día ×0,9 |
+| Vacío, gravedad y éter | End ×1,25 | |
+| Wither y veneno | Nether ×1,15, de noche ×1,1 | |
+
+**Luna llena:** de noche toda la magia es ×1,15 más fuerte.
+
+**Círculos mágicos:** cada hechizo, arte y tejido dibuja su círculo de luz delante tuyo, del color de su elemento o escuela. Un tejido muestra un anillo por pieza (hasta 4) y una estrella con más puntas cuantas más piezas tenga. Con Ocultamiento de maná activo no se dibuja.
+
 ## Grimorios, maestría y telar de hechizos
 
 - **Se empieza sin hechizos.** Al entrar por primera vez recibes un grimorio común de una escuela al azar. Los mundos anteriores conservan todo lo aprendido. La pantalla K muestra bloqueados (⊘) los hechizos que aún no conoces y qué grimorio los enseña.
@@ -215,6 +245,7 @@ Lo que se construye o se borra siempre vuelve a como estaba, y nunca se tocan co
 - `/draxatomic test magic`: aprende todos los hechizos (menos sangre), maestría 3 en todos, todos los elementos, un grimorio de cada tipo y dos tejidos de ejemplo (uno con Agujero negro).
 - `/draxatomic test monsters`: todos los monstruos nuevos en fila (quietos); `monsters_live` los deja atacar.
 - `/draxatomic mana`: llena tu poder mágico.
+- `/draxatomic node`: te lleva al nodo de maná más cercano.
 
 ## Configuración (`world/serverconfig/draxatomic-server.toml`)
 
@@ -227,12 +258,14 @@ Lo que se construye o se borra siempre vuelve a como estaba, y nunca se tocan co
 - `[diablos_cult]` `patrols`, `patrolChance`
 - `[atomic]` `cost`, `radius`, `damage`, `destroyBlocks`, `protectContainers`, `chargeSeconds`, `cooldownSeconds`
 - `[elemental_terrain]` `enabled`, `permanentChanges`, `permanentInCities`
+- `[mana_world]` `enabled`, `magicCircles`
 
 Los textos (incluida la frase) están en `assets/draxatomic/lang/*.json`.
 
 ## Historial
 
 - 0.11.0: domo de barrera al cargar los Atomic (marca el área exacta); carga más corta (1,5 s) y más alcance (Atomic 48, hasta 160 con mejoras y compresión); tallado del cráter más rápido.
+- 0.31.0: el mundo tiene maná: líneas ley y nodos de maná (recarga y compresión más rápidas, columna de luz), zonas que se agotan si gastas mucho en el mismo lugar, biomas con más o menos maná, y el clima, la hora, la luna y la dimensión cambian la fuerza de cada elemento; círculos mágicos al lanzar; Detección de maná indica la densidad y el nodo más cercano; `/draxatomic node`.
 - 0.30.0: los elementos cambian el terreno: el fuego enciende, el agua apaga y enfría la lava, el hielo congela el agua, la tierra levanta púas y muros (mirando al suelo), el rayo activa pararrayos, la naturaleza y el tiempo hacen crecer los cultivos, el vacío abre grietas temporales, el sonido rompe el vidrio y el metal atrae los objetos; las reacciones dejan lodo, magma, vapor y cráteres. Lo construido o borrado vuelve solo.
 - 0.29.0: los elementos se usan directo: artes elementales (X), imbuir el arma (C), pasivas de afinidad y despertar elemental en maestría 10 (Shift+C).
 - 0.28.0: grimorios por escuela y rareza (comunes, antiguos y prohibido), se empieza sin hechizos con un grimorio de inicio, maestría individual de cada hechizo (10 niveles) el Telar de hechizos (motor que teje de 2 a 6 piezas en uno, con riesgo de desgarro) y 13 elementos (con el éter) y 6 fusiones elementales, con afinidad, grimorios elementales, debilidades y 18 reacciones; la pantalla K muestra lo aprendido y la maestría.

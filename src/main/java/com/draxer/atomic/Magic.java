@@ -439,6 +439,7 @@ public final class Magic {
             noPower(player, cost);
             return;
         }
+        if (!s.on(MagicState.Spell.CONCEAL)) MagicCircle.cast(level, player, spell.school().color());
         switch (spell) {
             case SHADOW_STEP -> shadowStep(level, player);
             case PROJECTION -> projection(level, player);
@@ -764,6 +765,7 @@ public final class Magic {
         }
         Mastery.gain(player, MagicState.Spell.MANA_SENSE, Math.min(8, found), null);
         player.sendOverlayMessage(Component.translatable("message.draxatomic.sense", found).withStyle(ChatFormatting.AQUA));
+        if (AtomicConfig.manaWorld()) player.sendSystemMessage(ManaWorld.report(player).copy().withStyle(ChatFormatting.DARK_AQUA));
         level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.5F, 0.8F);
     }
 
@@ -837,7 +839,7 @@ public final class Magic {
         Integer t = COMPRESSING.get(id);
         if (t != null) {
             COMPRESSION_IDLE.put(id, 0);
-            int interval = Math.max(6, 30 - 6 * s.level(MagicState.Upgrade.COMPRESSION));
+            int interval = ManaWorld.scaleCompression(player, Math.max(6, 30 - 6 * s.level(MagicState.Upgrade.COMPRESSION)));
             int ticks = t + 1;
             COMPRESSING.put(id, ticks);
             // Aura que se cierra sobre la mano.

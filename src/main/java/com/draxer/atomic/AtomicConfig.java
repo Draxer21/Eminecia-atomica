@@ -172,6 +172,15 @@ public final class AtomicConfig {
     private static final ModConfigSpec.BooleanValue TERRAIN_CITIES = BUILDER
             .comment("Si es true, los cambios permanentes también ocurren dentro de las ciudades del mod (por defecto, solo los temporales).")
             .define("permanentInCities", false);
+
+    static { BUILDER.pop().push("mana_world"); }
+    private static final ModConfigSpec.BooleanValue MANA_WORLD = BUILDER
+            .comment("Si es true, el mundo tiene maná: líneas ley y nodos (más recarga), zonas que se agotan al gastar mucho,",
+                    "y el clima, la hora, la luna y el bioma cambian la fuerza de cada elemento.")
+            .define("enabled", true);
+    private static final ModConfigSpec.BooleanValue MAGIC_CIRCLES = BUILDER
+            .comment("Si es true, cada hechizo dibuja su círculo mágico al lanzarse.")
+            .define("magicCircles", true);
     static { BUILDER.pop(); }
 
     public static final ModConfigSpec SPEC = BUILDER.build();
@@ -230,6 +239,8 @@ public final class AtomicConfig {
     public static boolean vampires() { return !loaded() || VAMPIRES.getAsBoolean(); }
     public static float vampireChance() { return loaded() ? VAMPIRE_CHANCE.get().floatValue() : 0.2F; }
 
+    public static boolean manaWorld() { return !loaded() || MANA_WORLD.getAsBoolean(); }
+    public static boolean magicCircles() { return !loaded() || MAGIC_CIRCLES.getAsBoolean(); }
     public static boolean terrain() { return !loaded() || TERRAIN.getAsBoolean(); }
     public static boolean terrainPermanent() { return !loaded() || TERRAIN_PERMANENT.getAsBoolean(); }
     public static boolean terrainInCities() { return loaded() && TERRAIN_CITIES.getAsBoolean(); }
