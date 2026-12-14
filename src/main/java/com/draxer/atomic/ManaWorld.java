@@ -14,7 +14,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
@@ -152,7 +151,7 @@ public final class ManaWorld {
     private static final Map<String, Float> DEBT = new HashMap<>();
 
     private static String key(ServerLevel level, BlockPos pos) {
-        return level.dimension() + "|" + ChunkPos.asLong(pos);
+        return level.dimension() + "|" + (pos.getX() >> 4) + "," + (pos.getZ() >> 4);
     }
 
     private static float debt(ServerLevel level, BlockPos pos) {
@@ -197,7 +196,8 @@ public final class ManaWorld {
 
     /** Fase de la luna: 0 llena, 4 nueva. */
     static int moonPhase(ServerLevel level) {
-        return (int) Math.floorMod(level.getDayTime() / 24000L, 8L);
+        // 26.x: la fase sale de los atributos de entorno (línea de tiempo de la luna).
+        return level.environmentAttributes().getValue(net.minecraft.world.attribute.EnvironmentAttributes.MOON_PHASE, BlockPos.ZERO).ordinal();
     }
 
     /** Cuánto pesa el entorno sobre un elemento: clima, hora, luna, bioma, dimensión, agua. */
