@@ -68,6 +68,8 @@ public final class MagicClient {
     }
 
     private static boolean castHeld;
+    /** Shift + R mantenido: cantando el hechizo. */
+    private static boolean chanting;
 
     private static void send(int action, int arg) {
         ClientPacketDistributor.sendToServer(new MagicPayloads.Action(action, arg));
@@ -78,12 +80,23 @@ public final class MagicClient {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         if (player == null) return;
-        while (CAST.consumeClick()) send(MagicPayloads.CAST, 0);
+        while (CAST.consumeClick()) {
+            if (player.isShiftKeyDown() && !chanting) {
+                chanting = true;
+                send(MagicPayloads.HOLD_START, 1);
+            } else if (!chanting) {
+                send(MagicPayloads.CAST, 0);
+            }
+        }
+        if (chanting && !CAST.isDown()) {
+            chanting = false;
+            send(MagicPayloads.HOLD_STOP, 1);
+        }
         while (NEXT.consumeClick()) send(player.isShiftKeyDown() ? MagicPayloads.PREV : MagicPayloads.NEXT, 0);
         while (SKILLS.consumeClick()) mc.gui.setScreen(new SkillScreen());
         while (ART.consumeClick()) send(player.isShiftKeyDown() ? ElementalArts.ACTION_NEXT : ElementalArts.ACTION_ART, 0);
         while (IMBUE.consumeClick()) send(player.isShiftKeyDown() ? ElementalArts.ACTION_AWAKEN : ElementalArts.ACTION_IMBUE, 0);
-        boolean holding = CAST.isDown();
+        boolean holding = CAST.isDown() && !chanting;
         if (holding != castHeld) {
             castHeld = holding;
             send(holding ? MagicPayloads.HOLD_START : MagicPayloads.HOLD_STOP, 0);
@@ -129,6 +142,21 @@ public final class MagicClient {
             int color = i >= max ? 0xFFFF3B6B : i < s.compression() ? 0xFF8A3BFF : 0x60FFFFFF;
             graphics.fill(px + 2, y, px + 4, y + 6, color);
             graphics.fill(px + 1, y + 1, px + 5, y + 5, color);
+        }
+        // Canto: versos completados.
+        if (s.verses() >= 0) {
+            StringBuilder marks = new StringBuilder("♪ ");
+            for (int i = 0; i < MageBody.MAX_VERSES; i++) marks.append(i < s.verses() ? "◆" : "◇");
+            graphics.text(mc.font, Component.translatable("gui.draxatomic.chant").append(" " + marks), x, y - 20, 0xFFE0C8FF);
+        }
+        // Fatiga: barra fina bajo los rombos (amarilla, luego roja; parpadea si está por desbordarse).
+        if (s.fatigue() > 0) {
+            int bw = 40;
+            int fw = bw * Math.min(100, s.fatigue()) / 100;
+            int color = s.fatigue() >= 100 ? ((player.tickCount / 4) % 2 == 0 ? 0xFFFF3030 : 0xFFFFFFFF)
+                    : s.fatigue() >= 60 ? 0xFFFF7A30 : 0xFFE0C040;
+            graphics.fill(x, y + 8, x + bw, y + 10, 0x60000000);
+            graphics.fill(x, y + 8, x + fw, y + 10, color);
         }
         // Sostenidos activos.
         int tx = cx - 91 - 8;

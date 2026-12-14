@@ -23,6 +23,8 @@ public final class MagicPayloads {
     /** La tecla de lanzar se mantiene presionada / se suelta (hechizos continuos). */
     public static final int HOLD_START = 7;
     public static final int HOLD_STOP = 8;
+    /** Jurar o romper un juramento (arg = índice del juramento). */
+    public static final int VOW = 30;
 
     /** Cliente → servidor: una tecla o un botón de la pantalla de habilidades. */
     public record Action(int action, int arg) implements CustomPacketPayload {
@@ -61,6 +63,30 @@ public final class MagicPayloads {
         @Override
         public Type<? extends CustomPacketPayload> type() {
             return TYPE;
+        }
+
+        private int tail(int i, int fallback) {
+            int n = MagicState.Upgrade.values().length + 1 + i;
+            return levels.size() > n ? levels.get(n) : fallback;
+        }
+
+        /** Fatiga del cuerpo (0-100). */
+        public int fatigue() {
+            return tail(0, 0);
+        }
+
+        /** Versos cantados ahora (-1 si no está cantando). */
+        public int verses() {
+            return tail(1, -1);
+        }
+
+        /** Juramentos tomados (bits de MageBody.Vow). */
+        public int vows() {
+            return tail(2, 0);
+        }
+
+        public boolean sealed() {
+            return tail(3, 0) != 0;
         }
 
         /** Niveles extra de tolerancia a la compresión (va al final de la lista). */

@@ -254,6 +254,12 @@ public final class SpellWeaver {
                 return;
             }
         }
+        Component why = MageBody.blocked(player, null);
+        for (Element e : elements) if (why == null) why = MageBody.blocked(player, e);
+        if (why != null) {
+            player.sendOverlayMessage(why);
+            return;
+        }
         int cost = cost(player, parts, elements);
         if (!Mana.spend(player, cost)) {
             player.sendOverlayMessage(Component.translatable("message.draxatomic.no_power", cost).withStyle(ChatFormatting.RED));

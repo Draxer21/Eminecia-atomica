@@ -17,6 +17,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.equipment.ArmorMaterial;
 import net.minecraft.world.item.equipment.ArmorType;
@@ -92,6 +93,11 @@ public final class SlimeSuit {
 
     public static boolean wearing(Player player, EquipmentSlot slot, DeferredHolder<Item, Item> item) {
         return player.getItemBySlot(slot).is(item.value());
+    }
+
+    /** ¿Es una pieza del traje de slime? */
+    public static boolean isSuit(ItemStack stack) {
+        return stack.is(HOOD.value()) || stack.is(COAT.value()) || stack.is(PANTS.value()) || stack.is(BOOTS.value());
     }
 
     /** Piezas del traje puestas (0-4). */

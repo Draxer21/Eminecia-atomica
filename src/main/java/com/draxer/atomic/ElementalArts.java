@@ -116,7 +116,7 @@ public final class ElementalArts {
         float p = Mastery.powerFactor(Mastery.level(player, e));
         if (Magic.state(player).affinityElement() == e) p *= 1.25F;
         if (awakened(player) == e) p *= 1.3F;
-        p *= ManaWorld.elementFactor(player, e);
+        p *= ManaWorld.elementFactor(player, e) * MageBody.elementFactor(player, e) * MageBody.powerFactor(player);
         return p;
     }
 
@@ -161,6 +161,11 @@ public final class ElementalArts {
             return;
         }
         if (onCooldown(player, "art")) return;
+        Component why = MageBody.blocked(player, e);
+        if (why != null) {
+            player.sendOverlayMessage(why);
+            return;
+        }
         int level = Mastery.level(player, e);
         int cost = Math.max(1, Math.round(ART_COST * Mastery.costFactor(level) * (e.fused() ? 1.4F : 1.0F) * (awakened(player) == e ? 0.5F : 1.0F)));
         if (!Mana.spend(player, cost)) {
@@ -170,7 +175,7 @@ public final class ElementalArts {
         Mana.sync(player);
         setCooldown(player, "art", ART_COOLDOWN);
         ServerLevel level0 = (ServerLevel) player.level();
-        float damage = 5.0F * power(player, e) * (e.fused() ? 1.3F : 1.0F);
+        float damage = 5.0F * power(player, e) * (e.fused() ? 1.3F : 1.0F) * MageBody.release(player);
         Element actual = e == Element.CHAOS ? randomBase(player) : e;
         MagicCircle.cast(level0, player, actual.color());
         art(level0, player, actual, e, damage);
@@ -353,6 +358,11 @@ public final class ElementalArts {
             player.sendOverlayMessage(Component.translatable("arts.draxatomic.none").withStyle(ChatFormatting.GRAY));
             return;
         }
+        Component why = MageBody.blocked(player, e);
+        if (why != null) {
+            player.sendOverlayMessage(why);
+            return;
+        }
         if (!Mana.spend(player, IMBUE_COST)) {
             player.sendOverlayMessage(Component.translatable("arts.draxatomic.no_mana", IMBUE_COST).withStyle(ChatFormatting.RED));
             return;
@@ -500,6 +510,11 @@ public final class ElementalArts {
         if (e == null) return;
         if (awakened(player) != null) {
             player.sendOverlayMessage(Component.translatable("arts.draxatomic.awaken.active").withStyle(ChatFormatting.GRAY));
+            return;
+        }
+        Component why = MageBody.blocked(player, e);
+        if (why != null) {
+            player.sendOverlayMessage(why);
             return;
         }
         int level = Mastery.level(player, e);

@@ -1,6 +1,6 @@
 # Drax Atomic
 
-Mod de NeoForge para Minecraft 26.2 (versión del mod 0.31.0).
+Mod de NeoForge para Minecraft 26.2 (versión del mod 0.32.0).
 
 ## Poder mágico
 
@@ -194,6 +194,26 @@ Reacciones: **Vapor** evapora el agua 15 s, **Lodo** convierte la tierra en barr
 
 Lo que se construye o se borra siempre vuelve a como estaba, y nunca se tocan cofres, hornos ni otros bloques con contenido. Dentro de las ciudades del mod solo ocurren los cambios temporales. Todo se puede ajustar en la sección `elemental_terrain` de la configuración: `enabled`, `permanentChanges` y `permanentInCities`.
 
+## El cuerpo del mago
+
+**Canto (Shift + mantener R):** en vez de lanzar al instante, cantas el hechizo elegido (o el tejido). Cada verso completado (1 s; 0,6 s con maestría 7 en ese hechizo) suma **+30 %** de potencia, hasta 3 versos (+90 %). Mientras cantas vas más lento, el círculo mágico crece y ves el verso en pantalla; al soltar R se lanza. Un golpe de 1 corazón o más rompe el canto. Un hechizo cantado cansa la mitad. Los versos cambian según la escuela del hechizo (sombra, slime, maná, sangre o tejido).
+
+**Fatiga:** cada gasto de poder cansa (los hechizos sostenidos y la compresión, menos). Se ve como una barra fina bajo los rombos de compresión. Baja sola, el triple de rápido meditando (agachado y quieto) y el doble en un nodo de maná.
+- Desde 60 %: la recarga baja a ×0,75.
+- Desde 85 %: lentitud y debilidad.
+- Al 100 %: **desborde**. El siguiente hechizo, arte o tejido sale al **doble**, pero estalla también a tu alrededor: daña y empuja a los enemigos en 5 bloques, te quita 1,5 corazones y te marea. La fatiga queda en 50 %.
+
+**Juramentos (pantalla K → ⚖ Juramentos):** restricciones que te impones a cambio de poder; hasta 2 a la vez. Shift + clic sobre uno jurado lo rompe. Romper uno (a propósito o, en el caso de la armadura, poniéndotela) quita todos y **sella tu magia un día de Minecraft**: la recarga queda a la mitad y no puedes jurar de nuevo hasta que pase.
+
+| Juramento | Restricción | A cambio |
+|---|---|---|
+| Pacto nocturno | De día no puedes lanzar hechizos, artes ni tejidos | +35 % de poder |
+| Sin armadura | Solo el traje de slime; ponerte otra armadura rompe el juramento | +25 % de poder y +50 % de recarga |
+| Un solo elemento | Solo tu afinidad en artes, imbuir y tejidos | Tu afinidad pega ×1,5 |
+| Corazón expuesto | 3 corazones menos de vida máxima | +40 % de poder |
+| Sin compresión | No puedes comprimir (V) | −25 % de costo y +60 % de recarga |
+| Precio de sangre | Cada hechizo, arte o tejido cuesta medio corazón | +30 % de poder |
+
 ## El maná del mundo
 
 El poder ya no sale de la nada: cada lugar tiene una **densidad de maná** (1 es lo normal) que multiplica la recarga y acelera o frena la compresión.
@@ -265,6 +285,7 @@ Los textos (incluida la frase) están en `assets/draxatomic/lang/*.json`.
 ## Historial
 
 - 0.11.0: domo de barrera al cargar los Atomic (marca el área exacta); carga más corta (1,5 s) y más alcance (Atomic 48, hasta 160 con mejoras y compresión); tallado del cráter más rápido.
+- 0.32.0: el cuerpo del mago: canto con Shift + mantener R (hasta 3 versos, +30 % cada uno, se rompe con un golpe), fatiga que baja la recarga y, al 100 %, desborda el siguiente hechizo al doble con un estallido que también te daña, y juramentos (6, hasta 2 a la vez) que dan poder a cambio de restricciones; romperlos sella la magia un día.
 - 0.31.0: el mundo tiene maná: líneas ley y nodos de maná (recarga y compresión más rápidas, columna de luz), zonas que se agotan si gastas mucho en el mismo lugar, biomas con más o menos maná, y el clima, la hora, la luna y la dimensión cambian la fuerza de cada elemento; círculos mágicos al lanzar; Detección de maná indica la densidad y el nodo más cercano; `/draxatomic node`.
 - 0.30.0: los elementos cambian el terreno: el fuego enciende, el agua apaga y enfría la lava, el hielo congela el agua, la tierra levanta púas y muros (mirando al suelo), el rayo activa pararrayos, la naturaleza y el tiempo hacen crecer los cultivos, el vacío abre grietas temporales, el sonido rompe el vidrio y el metal atrae los objetos; las reacciones dejan lodo, magma, vapor y cráteres. Lo construido o borrado vuelve solo.
 - 0.29.0: los elementos se usan directo: artes elementales (X), imbuir el arma (C), pasivas de afinidad y despertar elemental en maestría 10 (Shift+C).

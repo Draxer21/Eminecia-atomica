@@ -1,0 +1,23 @@
+{
+  "parent": "draxatomic:first_reaction",
+  "display": {
+    "icon": {
+      "id": "minecraft:chain"
+    },
+    "title": {
+      "translate": "advancement.draxatomic.binding_vow"
+    },
+    "description": {
+      "translate": "advancement.draxatomic.binding_vow.desc"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

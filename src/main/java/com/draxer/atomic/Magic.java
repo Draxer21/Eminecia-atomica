@@ -97,6 +97,11 @@ public final class Magic {
         List<Integer> levels = new ArrayList<>();
         for (MagicState.Upgrade u : MagicState.Upgrade.values()) levels.add(s.level(u));
         levels.add(player.getData(Vampires.TOLERANCE)); // al final: tolerancia extra (Fragmentos de Aurora)
+        // Y después: fatiga, versos cantados (-1 si no canta), juramentos y sello.
+        levels.add(MageBody.fatigue(player));
+        levels.add(MageBody.verses(player));
+        levels.add(MageBody.vows(player));
+        levels.add(MageBody.sealed(player) ? 1 : 0);
         PacketDistributor.sendToPlayer(player, new MagicPayloads.Sync(s.spell(), s.compression(), s.toggles(), s.points(), s.xp(), levels));
         // Lo que sabe: hechizos aprendidos, combinaciones y maestría (para la pantalla K y el HUD).
         List<Integer> mastery = new ArrayList<>();
@@ -135,6 +140,7 @@ public final class Magic {
         MagicState s = state(player);
         double c = base * (1.0 - efficiency(s.level(MagicState.Upgrade.EFFICIENCY)));
         if (s.on(MagicState.Spell.AWAKENING)) c *= 0.5;
+        c *= MageBody.costFactor(player);
         return (int) Math.ceil(c);
     }
 
@@ -170,7 +176,7 @@ public final class Magic {
         // Poder: +15 % por nivel hasta el 3; después +10 % por nivel, sin tope.
         float bonus = p <= 3 ? 0.15F * p : 0.45F + 0.10F * (p - 3);
         return (1.0F + bonus) * (s.on(MagicState.Spell.AWAKENING) ? 1.3F : 1.0F)
-                * (s.on(MagicState.Spell.SHADOW_MODE) ? 1.2F : 1.0F);
+                * (s.on(MagicState.Spell.SHADOW_MODE) ? 1.2F : 1.0F) * MageBody.powerFactor(player);
     }
 
     public static float reach(Player player) {
@@ -260,9 +266,10 @@ public final class Magic {
     }
 
     public static float consumeCompression(ServerPlayer player) {
+        float body = MageBody.release(player); // canto y desborde
         MagicState s = state(player);
-        if (s.compression() <= 0) return 1.0F;
-        float mult = 1.0F + 0.6F * s.compression();
+        if (s.compression() <= 0) return body;
+        float mult = (1.0F + 0.6F * s.compression()) * body;
         set(player, s.withCompression(0));
         ServerLevel level = (ServerLevel) player.level();
         Vec3 front = player.getEyePosition().add(player.getLookAngle().scale(2.5));
@@ -335,14 +342,26 @@ public final class Magic {
                 else cast(player, MagicState.Spell.of(s.spell()));
             }
             case MagicPayloads.HOLD_START -> {
+                if (arg == 1) {
+                    MageBody.startChant(player);
+                    return;
+                }
                 stopProjectionVisual(player.getUUID());
                 HOLDING.put(player.getUUID(), new Hold(new int[] {0}, new float[] {0}));
             }
             case MagicPayloads.HOLD_STOP -> {
+                if (arg == 1) {
+                    MageBody.finishChant(player);
+                    return;
+                }
                 HOLDING.remove(player.getUUID());
                 stopProjectionVisual(player.getUUID());
             }
-            case MagicPayloads.COMPRESS_START -> COMPRESSING.put(player.getUUID(), 0);
+            case MagicPayloads.COMPRESS_START -> {
+                if (MageBody.canCompress(player)) COMPRESSING.put(player.getUUID(), 0);
+                else player.sendOverlayMessage(Component.translatable("vow.draxatomic.blocked.compression").withStyle(ChatFormatting.DARK_PURPLE));
+            }
+            case MagicPayloads.VOW -> MageBody.toggleVow(player, arg);
             case MagicPayloads.COMPRESS_STOP -> COMPRESSING.remove(player.getUUID());
             case MagicPayloads.BUY -> buy(player, MagicState.Upgrade.values()[Math.floorMod(arg, MagicState.Upgrade.values().length)]);
             default -> ElementalArts.handle(player, action);
@@ -408,6 +427,13 @@ public final class Magic {
         if (spell.blood() && !Vampires.knowsBloodMagic(player) && !player.isCreative()) {
             player.sendOverlayMessage(Component.translatable("message.draxatomic.blood_unknown").withStyle(ChatFormatting.DARK_RED));
             return;
+        }
+        if (!(spell.toggle() && s.on(spell))) {
+            Component why = MageBody.blocked(player, null);
+            if (why != null) {
+                player.sendOverlayMessage(why);
+                return;
+            }
         }
         if (spell.toggle()) {
             boolean active = s.on(spell);
